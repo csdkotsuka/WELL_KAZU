@@ -1,0 +1,499 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppEnv } from '../env';
+import { RISK_TAG_CODES, RISK_TAGS, type RiskTagCode } from '../../shared/constants';
+import { addParticipantSchema, eventInputSchema, participantUpdateSchema, reviewMenuSchema } from '../../shared/schemas';
+import type { BroadcastPreviewItem, EventDetail, EventSummary, Participant, ParticipantStatus, RiskGroup } from '../../shared/types';
+import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
+import { loadPrescriptionDetail, mapExercise, type ExerciseRow } from '../lib/prescriptionHelper';
+import { ageFrom, fail, jstDate, nowIso, parseBody, parseJson, randomToken, uid } from '../lib/util';
+
+export const eventRoutes = new Hono<AppEnv>();
+
+const riskTagArray = z.array(z.enum(RISK_TAG_CODES));
+
+interface EventRow {
+  id: string;
+  type: 'group' | 'personal';
+  title: string;
+  description: string | null;
+  venue: string | null;
+  start_at: string;
+  end_at: string;
+  capacity: number;
+  status: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
+  checkin_token: string;
+  review_prescription_id: string | null;
+  reserved_count: number;
+  attended_count: number;
+  my_status: ParticipantStatus | null;
+}
+
+function mapEventSummary(r: EventRow): EventSummary {
+  return {
+    id: r.id,
+    type: r.type,
+    title: r.title,
+    description: r.description,
+    venue: r.venue,
+    startAt: r.start_at,
+    endAt: r.end_at,
+    capacity: r.capacity,
+    status: r.status,
+    reservedCount: r.reserved_count,
+    attendedCount: r.attended_count,
+    myStatus: r.my_status,
+  };
+}
+
+eventRoutes.get('/events', requireAuth, async (c) => {
+  const user = c.get('user');
+  const typeFilter = c.req.query('type');
+  const where: string[] = [];
+  const binds: unknown[] = [user.id];
+
+  if (user.role === 'member') {
+    where.push("e.status != 'cancelled' AND e.type = 'group'");
+  }
+  if (typeFilter === 'group' || typeFilter === 'personal') {
+    where.push('e.type = ?');
+    binds.push(typeFilter);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const rows = await c.env.DB.prepare(
+    `SELECT e.*,
+      (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status IN ('reserved','attended')) as reserved_count,
+      (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
+      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status
+     FROM events e
+     ${whereSql}
+     ORDER BY e.start_at DESC`,
+  )
+    .bind(...binds)
+    .all<EventRow>();
+
+  return c.json({ data: rows.results.map(mapEventSummary) });
+});
+
+eventRoutes.post('/events', requireTherapist, async (c) => {
+  const user = c.get('user');
+  const body = await parseBody(c, eventInputSchema);
+  const id = uid();
+  const token = randomToken(16);
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO events (id, therapist_id, type, title, description, venue, start_at, end_at, capacity, status, checkin_token, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      user.id,
+      body.type,
+      body.title,
+      body.description ?? null,
+      body.venue ?? null,
+      body.startAt,
+      body.endAt,
+      body.capacity,
+      body.status ?? 'scheduled',
+      token,
+      now,
+      now,
+    )
+    .run();
+
+  return c.json({ data: { id } }, 201);
+});
+
+eventRoutes.get('/events/:id', requireAuth, async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare(
+    `SELECT e.*,
+      (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status IN ('reserved','attended')) as reserved_count,
+      (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
+      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status
+     FROM events e WHERE e.id = ?`,
+  )
+    .bind(user.id, id)
+    .first<EventRow>();
+
+  if (!row) fail(404, 'not_found', 'イベントが見つかりません');
+
+  const reviewPrescription = row.review_prescription_id
+    ? await loadPrescriptionDetail(c.env.DB, row.review_prescription_id)
+    : null;
+
+  const detail: EventDetail = {
+    ...mapEventSummary(row),
+    checkinToken: user.role === 'therapist' ? row.checkin_token : null,
+    reviewPrescription,
+  };
+  return c.json({ data: detail });
+});
+
+eventRoutes.patch('/events/:id', requireTherapist, async (c) => {
+  const id = c.req.param('id');
+  const body = await parseBody(c, eventInputSchema.partial());
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  const map: Array<[keyof typeof body, string]> = [
+    ['type', 'type'],
+    ['title', 'title'],
+    ['description', 'description'],
+    ['venue', 'venue'],
+    ['startAt', 'start_at'],
+    ['endAt', 'end_at'],
+    ['capacity', 'capacity'],
+    ['status', 'status'],
+  ];
+  for (const [k, col] of map) {
+    if (body[k] !== undefined) {
+      sets.push(`${col} = ?`);
+      vals.push(body[k]);
+    }
+  }
+  if (sets.length) {
+    sets.push('updated_at = ?');
+    vals.push(nowIso(), id);
+    await c.env.DB.prepare(`UPDATE events SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
+  }
+  return c.json({ data: { id } });
+});
+
+eventRoutes.delete('/events/:id', requireTherapist, async (c) => {
+  const id = c.req.param('id');
+  await c.env.DB.prepare("UPDATE events SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(nowIso(), id).run();
+  return c.json({ data: { ok: true } });
+});
+
+async function loadParticipants(db: D1Database, eventId: string): Promise<Participant[]> {
+  const rows = await db
+    .prepare(
+      `SELECT ep.member_id, u.name, u.nickname, u.member_code, u.birth_date,
+              ep.status, ep.checked_in_at, ep.checkin_method
+       FROM event_participants ep
+       JOIN users u ON u.id = ep.member_id
+       WHERE ep.event_id = ?
+       ORDER BY CASE ep.status WHEN 'attended' THEN 0 WHEN 'reserved' THEN 1 WHEN 'waitlisted' THEN 2 ELSE 3 END, ep.reserved_at ASC`,
+    )
+    .bind(eventId)
+    .all<{
+      member_id: string;
+      name: string;
+      nickname: string | null;
+      member_code: string | null;
+      birth_date: string | null;
+      status: ParticipantStatus;
+      checked_in_at: string | null;
+      checkin_method: 'qr' | 'manual' | null;
+    }>();
+
+  const tagRows = await db
+    .prepare(
+      `SELECT mrt.member_id, mrt.tag_code
+       FROM member_risk_tags mrt
+       JOIN event_participants ep ON ep.member_id = mrt.member_id
+       WHERE ep.event_id = ? AND mrt.status = 'approved'`,
+    )
+    .bind(eventId)
+    .all<{ member_id: string; tag_code: RiskTagCode }>();
+
+  const tagMap = new Map<string, RiskTagCode[]>();
+  for (const t of tagRows.results) {
+    const arr = tagMap.get(t.member_id) ?? [];
+    if (!arr.includes(t.tag_code)) arr.push(t.tag_code);
+    tagMap.set(t.member_id, arr);
+  }
+
+  return rows.results.map((r) => ({
+    memberId: r.member_id,
+    name: r.name,
+    nickname: r.nickname,
+    memberCode: r.member_code,
+    age: ageFrom(r.birth_date),
+    status: r.status,
+    checkedInAt: r.checked_in_at,
+    checkinMethod: r.checkin_method,
+    tags: tagMap.get(r.member_id) ?? [],
+  }));
+}
+
+eventRoutes.get('/events/:id/participants', requireTherapist, async (c) => {
+  const list = await loadParticipants(c.env.DB, c.req.param('id'));
+  return c.json({ data: list });
+});
+
+eventRoutes.post('/events/:id/participants', requireTherapist, async (c) => {
+  const eventId = c.req.param('id');
+  const body = await parseBody(c, addParticipantSchema);
+  const now = nowIso();
+  const status: ParticipantStatus = body.attended ? 'attended' : 'reserved';
+  await c.env.DB.prepare(
+    `INSERT INTO event_participants (event_id, member_id, status, reserved_at, checked_in_at, checkin_method)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(event_id, member_id) DO UPDATE SET status = excluded.status, checked_in_at = excluded.checked_in_at, checkin_method = excluded.checkin_method`,
+  )
+    .bind(eventId, body.memberId, status, now, body.attended ? now : null, body.attended ? 'manual' : null)
+    .run();
+  return c.json({ data: { ok: true } });
+});
+
+async function promoteWaitlist(db: D1Database, eventId: string): Promise<void> {
+  const next = await db
+    .prepare("SELECT member_id FROM event_participants WHERE event_id = ? AND status = 'waitlisted' ORDER BY reserved_at ASC LIMIT 1")
+    .bind(eventId)
+    .first<{ member_id: string }>();
+  if (next) {
+    await db
+      .prepare("UPDATE event_participants SET status = 'reserved' WHERE event_id = ? AND member_id = ?")
+      .bind(eventId, next.member_id)
+      .run();
+  }
+}
+
+eventRoutes.patch('/events/:id/participants/:memberId', requireTherapist, async (c) => {
+  const eventId = c.req.param('id');
+  const memberId = c.req.param('memberId');
+  const body = await parseBody(c, participantUpdateSchema);
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `UPDATE event_participants
+     SET status = ?,
+         checked_in_at = CASE WHEN ? = 'attended' THEN COALESCE(checked_in_at, ?) ELSE checked_in_at END,
+         checkin_method = CASE WHEN ? = 'attended' THEN COALESCE(checkin_method, 'manual') ELSE checkin_method END
+     WHERE event_id = ? AND member_id = ?`,
+  )
+    .bind(body.status, body.status, now, body.status, eventId, memberId)
+    .run();
+
+  if (body.status === 'cancelled') await promoteWaitlist(c.env.DB, eventId);
+  return c.json({ data: { ok: true } });
+});
+
+eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('id');
+  const ev = await c.env.DB.prepare(
+    `SELECT capacity, status,
+      (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = events.id AND ep.status IN ('reserved','attended')) as cnt
+     FROM events WHERE id = ?`,
+  )
+    .bind(eventId)
+    .first<{ capacity: number; status: string; cnt: number }>();
+  if (!ev || ev.status === 'cancelled') fail(404, 'not_found', 'イベントが見つかりません');
+
+  const status: ParticipantStatus = ev.cnt >= ev.capacity ? 'waitlisted' : 'reserved';
+  await c.env.DB.prepare(
+    `INSERT INTO event_participants (event_id, member_id, status, reserved_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(event_id, member_id) DO UPDATE SET status = excluded.status, reserved_at = excluded.reserved_at`,
+  )
+    .bind(eventId, user.id, status, nowIso())
+    .run();
+
+  return c.json({ data: { status } });
+});
+
+eventRoutes.delete('/events/:id/reserve', requireMember, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('id');
+  await c.env.DB.prepare("UPDATE event_participants SET status = 'cancelled' WHERE event_id = ? AND member_id = ?")
+    .bind(eventId, user.id)
+    .run();
+  await promoteWaitlist(c.env.DB, eventId);
+  return c.json({ data: { ok: true } });
+});
+
+eventRoutes.post('/events/:id/checkin-qr', requireTherapist, async (c) => {
+  const eventId = c.req.param('id');
+  const token = randomToken(16);
+  await c.env.DB.prepare('UPDATE events SET checkin_token = ?, updated_at = ? WHERE id = ?').bind(token, nowIso(), eventId).run();
+  return c.json({ data: { checkinToken: token } });
+});
+
+eventRoutes.post('/checkin/:token', requireMember, async (c) => {
+  const user = c.get('user');
+  const token = c.req.param('token');
+  const ev = await c.env.DB.prepare("SELECT id, title FROM events WHERE checkin_token = ? AND status != 'cancelled'")
+    .bind(token)
+    .first<{ id: string; title: string }>();
+  if (!ev) fail(404, 'not_found', 'チェックインQRが無効です');
+
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO event_participants (event_id, member_id, status, reserved_at, checked_in_at, checkin_method)
+     VALUES (?, ?, 'attended', ?, ?, 'qr')
+     ON CONFLICT(event_id, member_id) DO UPDATE SET status = 'attended', checked_in_at = COALESCE(checked_in_at, ?), checkin_method = 'qr'`,
+  )
+    .bind(ev.id, user.id, now, now, now)
+    .run();
+
+  return c.json({ data: { eventId: ev.id, title: ev.title, checkedInAt: now } });
+});
+
+// リスク・症状別グルーピング＋復習メニューとの禁忌衝突チェック
+eventRoutes.get('/events/:id/risk-groups', requireTherapist, async (c) => {
+  const eventId = c.req.param('id');
+  const participants = (await loadParticipants(c.env.DB, eventId)).filter((p) => p.status !== 'cancelled');
+  const ev = await c.env.DB.prepare('SELECT review_prescription_id FROM events WHERE id = ?')
+    .bind(eventId)
+    .first<{ review_prescription_id: string | null }>();
+  const review = ev?.review_prescription_id ? await loadPrescriptionDetail(c.env.DB, ev.review_prescription_id) : null;
+
+  // 代替種目名マップ
+  const allEx = await c.env.DB.prepare('SELECT id, name FROM exercises').all<{ id: string; name: string }>();
+  const exName = new Map(allEx.results.map((e) => [e.id, e.name]));
+
+  const groups: RiskGroup[] = [];
+  for (const tag of RISK_TAGS) {
+    const members = participants
+      .filter((p) => p.tags.includes(tag.code))
+      .map((p) => ({ memberId: p.memberId, name: p.name, status: p.status }));
+    if (members.length === 0) continue;
+
+    const conflicts = (review?.items ?? [])
+      .filter((it) => it.exercise.contraindicatedTags.includes(tag.code))
+      .map((it) => ({
+        exerciseId: it.exercise.id,
+        exerciseName: it.exercise.name,
+        alternativeName: it.exercise.alternativeExerciseId ? (exName.get(it.exercise.alternativeExerciseId) ?? null) : null,
+      }));
+    groups.push({ code: tag.code, members, conflicts });
+  }
+
+  const noneMembers = participants
+    .filter((p) => p.tags.length === 0)
+    .map((p) => ({ memberId: p.memberId, name: p.name, status: p.status }));
+  if (noneMembers.length > 0) {
+    groups.push({ code: 'none', members: noneMembers, conflicts: [] });
+  }
+
+  return c.json({ data: groups });
+});
+
+eventRoutes.put('/events/:id/review-menu', requireTherapist, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('id');
+  const body = await parseBody(c, reviewMenuSchema);
+  const pid = uid();
+  const now = nowIso();
+
+  const stmts: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      "INSERT INTO prescriptions (id, member_id, therapist_id, event_id, title, source, status, created_at) VALUES (?, NULL, ?, ?, ?, 'template', 'active', ?)",
+    ).bind(pid, user.id, eventId, body.title, now),
+    ...body.items.map((it, idx) =>
+      c.env.DB.prepare(
+        'INSERT INTO prescription_items (id, prescription_id, exercise_id, reps, sets, hold_sec, frequency, note, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(uid(), pid, it.exerciseId, it.reps, it.sets, it.holdSec, it.frequency ?? '毎日', it.note, idx),
+    ),
+    c.env.DB.prepare('UPDATE events SET review_prescription_id = ?, updated_at = ? WHERE id = ?').bind(pid, now, eventId),
+  ];
+  await c.env.DB.batch(stmts);
+  const detail = await loadPrescriptionDetail(c.env.DB, pid);
+  return c.json({ data: detail });
+});
+
+async function buildBroadcastPlan(db: D1Database, eventId: string): Promise<{
+  templateTitle: string;
+  items: BroadcastPreviewItem[];
+  resolved: {
+    memberId: string;
+    items: { exerciseId: string; reps: number | null; sets: number | null; holdSec: number | null; frequency: string | null; note: string | null }[];
+  }[];
+}> {
+  const ev = await db
+    .prepare('SELECT review_prescription_id FROM events WHERE id = ?')
+    .bind(eventId)
+    .first<{ review_prescription_id: string | null }>();
+  if (!ev?.review_prescription_id) fail(400, 'no_review_menu', '先に「本日の復習メニュー」を設定してください');
+
+  const tpl = await loadPrescriptionDetail(db, ev.review_prescription_id);
+  if (!tpl) fail(404, 'not_found', '復習メニューが見つかりません');
+
+  const exRows = await db.prepare('SELECT * FROM exercises').all<ExerciseRow>();
+  const exMap = new Map(exRows.results.map((r) => [r.id, mapExercise(r)]));
+
+  const attendees = (await loadParticipants(db, eventId)).filter((p) => p.status === 'attended');
+  const preview: BroadcastPreviewItem[] = [];
+  const resolved: {
+    memberId: string;
+    items: { exerciseId: string; reps: number | null; sets: number | null; holdSec: number | null; frequency: string | null; note: string | null }[];
+  }[] = [];
+
+  for (const p of attendees) {
+    const tagSet = new Set(p.tags);
+    const pItems: BroadcastPreviewItem['items'] = [];
+    const rItems: (typeof resolved)[number]['items'] = [];
+    const usedEx = new Set<string>();
+
+    for (const item of tpl.items) {
+      const hasConflict = item.exercise.contraindicatedTags.some((t) => tagSet.has(t));
+      let chosen = item.exercise;
+      let replacedFrom: string | null = null;
+      if (hasConflict) {
+        const alt = item.exercise.alternativeExerciseId ? exMap.get(item.exercise.alternativeExerciseId) : undefined;
+        if (alt && !alt.contraindicatedTags.some((t) => tagSet.has(t))) {
+          chosen = alt;
+          replacedFrom = item.exercise.name;
+        } else {
+          continue; // 代替もなければ除外
+        }
+      }
+      if (usedEx.has(chosen.id)) continue;
+      usedEx.add(chosen.id);
+      pItems.push({ exerciseId: chosen.id, exerciseName: chosen.name, replacedFrom });
+      rItems.push({
+        exerciseId: chosen.id,
+        reps: item.reps ?? chosen.defaultReps,
+        sets: item.sets ?? chosen.defaultSets,
+        holdSec: item.holdSec ?? chosen.defaultHoldSec,
+        frequency: item.frequency ?? '毎日',
+        note: replacedFrom ? `${replacedFrom}の代替として安全調整` : item.note,
+      });
+    }
+    preview.push({ memberId: p.memberId, name: p.name, items: pItems });
+    resolved.push({ memberId: p.memberId, items: rItems });
+  }
+  // テンプレートの contraindicatedTags を検証済みのため未使用変数抑制
+  void parseJson('[]', riskTagArray, []);
+  return { templateTitle: tpl.title, items: preview, resolved };
+}
+
+eventRoutes.post('/events/:id/broadcast/preview', requireTherapist, async (c) => {
+  const plan = await buildBroadcastPlan(c.env.DB, c.req.param('id'));
+  return c.json({ data: { title: plan.templateTitle, members: plan.items } });
+});
+
+eventRoutes.post('/events/:id/broadcast', requireTherapist, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('id');
+  const plan = await buildBroadcastPlan(c.env.DB, eventId);
+  const now = nowIso();
+  const today = jstDate();
+
+  const stmts: D1PreparedStatement[] = [];
+  for (const r of plan.resolved) {
+    if (r.items.length === 0) continue;
+    const pid = uid();
+    stmts.push(
+      c.env.DB.prepare(
+        "UPDATE prescriptions SET status = 'archived' WHERE member_id = ? AND status = 'active' AND source = 'event_broadcast' AND event_id = ?",
+      ).bind(r.memberId, eventId),
+      c.env.DB.prepare(
+        "INSERT INTO prescriptions (id, member_id, therapist_id, event_id, title, source, status, start_date, created_at) VALUES (?, ?, ?, ?, ?, 'event_broadcast', 'active', ?, ?)",
+      ).bind(pid, r.memberId, user.id, eventId, plan.templateTitle, today, now),
+    );
+    r.items.forEach((it, idx) => {
+      stmts.push(
+        c.env.DB.prepare(
+          'INSERT INTO prescription_items (id, prescription_id, exercise_id, reps, sets, hold_sec, frequency, note, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ).bind(uid(), pid, it.exerciseId, it.reps, it.sets, it.holdSec, it.frequency, it.note, idx),
+      );
+    });
+  }
+  if (stmts.length > 0) await c.env.DB.batch(stmts);
+  return c.json({ data: { deliveredCount: plan.resolved.filter((r) => r.items.length > 0).length } });
+});

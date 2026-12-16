@@ -1,0 +1,223 @@
+// API入力・AI出力の Zod スキーマ（単一の情報源）
+import { z } from 'zod';
+import { CHEER_STAMPS, RISK_TAG_CODES } from './constants';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD 形式で入力してください');
+
+// ---------- 認証 ----------
+export const therapistLoginSchema = z.object({
+  loginId: z.string().min(1),
+  password: z.string().min(1),
+});
+
+export const qrRegisterSchema = z.object({
+  eventToken: z.string().min(8),
+  name: z.string().trim().min(1, 'お名前を入力してください').max(40),
+  nickname: z.string().trim().max(20).optional(),
+  birthDate: isoDate,
+});
+
+export const qrLinkSchema = z.object({ inviteCode: z.string().min(6) });
+
+export const relinkSchema = z.object({
+  memberCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase().replace(/^WL-?/, 'WL-'))
+    .pipe(z.string().regex(/^WL-\d{4}$/, '会員IDは WL-1234 の形式です')),
+  birthDate: isoDate,
+});
+
+export const updateMeSchema = z.object({
+  nickname: z.string().trim().max(20).optional(),
+  fontScale: z.enum(['normal', 'large', 'xlarge']).optional(),
+});
+
+// ---------- イベント ----------
+export const eventInputSchema = z.object({
+  type: z.enum(['group', 'personal']),
+  title: z.string().trim().min(1).max(80),
+  description: z.string().max(2000).optional(),
+  venue: z.string().max(120).optional(),
+  startAt: z.string().min(1),
+  endAt: z.string().min(1),
+  capacity: z.number().int().min(1).max(500),
+  status: z.enum(['scheduled', 'ongoing', 'completed', 'cancelled']).optional(),
+});
+
+export const participantUpdateSchema = z.object({
+  status: z.enum(['reserved', 'waitlisted', 'cancelled', 'attended', 'absent']),
+});
+
+export const addParticipantSchema = z.object({
+  memberId: z.string().min(1),
+  attended: z.boolean().optional(),
+});
+
+export const reviewMenuSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  items: z
+    .array(
+      z.object({
+        exerciseId: z.string().min(1),
+        reps: z.number().int().min(0).max(200).nullable(),
+        sets: z.number().int().min(0).max(20).nullable(),
+        holdSec: z.number().int().min(0).max(600).nullable(),
+        frequency: z.string().max(40).nullable(),
+        note: z.string().max(200).nullable(),
+      }),
+    )
+    .min(1),
+});
+
+// ---------- 顧客 ----------
+export const memberInputSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  nameKana: z.string().max(40).optional(),
+  nickname: z.string().max(20).optional(),
+  birthDate: isoDate,
+  gender: z.string().max(10).optional(),
+  phone: z.string().max(20).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+export const intakeInputSchema = z.object({
+  medicalHistory: z.array(z.string().max(40)).max(30),
+  painAreas: z.array(z.object({ area: z.string().max(30), nrs: z.number().int().min(0).max(10) })).max(20),
+  symptoms: z.string().max(2000).optional(),
+  bpSystolic: z.number().int().min(50).max(260).nullable(),
+  bpDiastolic: z.number().int().min(30).max(160).nullable(),
+  fallHistory: z.number().int().min(0).max(50).nullable(),
+});
+
+export const riskTagManualSchema = z.object({
+  tagCode: z.enum(RISK_TAG_CODES),
+  reason: z.string().max(300).optional(),
+});
+
+export const riskTagReviewSchema = z.object({ status: z.enum(['approved', 'rejected']) });
+
+// ---------- 姿勢 ----------
+export const postureInputSchema = z.object({
+  eventId: z.string().nullable(),
+  phase: z.enum(['before', 'after', 'single']),
+  frontImageKey: z.string().nullable(),
+  sideImageKey: z.string().nullable(),
+});
+
+export const postureReportInputSchema = z.object({
+  beforeId: z.string().min(1),
+  afterId: z.string().min(1),
+});
+
+// ---------- カルテ ----------
+export const karteStructureSchema = z.object({
+  memberId: z.string().min(1),
+  transcript: z.string().trim().min(1, '音声メモが空です').max(20000),
+});
+
+export const karteSaveSchema = z.object({
+  eventId: z.string().nullable(),
+  transcript: z.string().max(20000),
+  audioKey: z.string().nullable(),
+  soap: z.object({ s: z.string(), o: z.string(), a: z.string(), p: z.string() }),
+  measurements: z.array(z.object({ item: z.string(), value: z.string(), side: z.string().nullable() })),
+  contraindications: z.array(z.object({ name: z.string(), exerciseId: z.string().nullable(), reason: z.string() })),
+  aiGenerated: z.boolean(),
+  approvedTags: z.array(z.enum(RISK_TAG_CODES)),
+});
+
+// ---------- 自主トレ ----------
+export const prescriptionItemInputSchema = z.object({
+  exerciseId: z.string().min(1),
+  reps: z.number().int().min(0).max(200).nullable(),
+  sets: z.number().int().min(0).max(20).nullable(),
+  holdSec: z.number().int().min(0).max(600).nullable(),
+  frequency: z.string().max(40).nullable(),
+  note: z.string().max(200).nullable(),
+});
+
+export const prescriptionInputSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  note: z.string().max(1000).optional(),
+  source: z.enum(['manual', 'ai']),
+  items: z.array(prescriptionItemInputSchema).min(1).max(12),
+});
+
+export const exerciseInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().max(500),
+  steps: z.array(z.string().max(200)).max(10),
+  cautions: z.string().max(300),
+  videoUrl: z.string().url().nullable(),
+  posture: z.enum(['standing', 'sitting', 'lying']),
+  contraindicatedTags: z.array(z.enum(RISK_TAG_CODES)),
+  alternativeExerciseId: z.string().nullable(),
+  defaultReps: z.number().int().nullable(),
+  defaultSets: z.number().int().nullable(),
+  defaultHoldSec: z.number().int().nullable(),
+});
+
+export const exerciseLogInputSchema = z.object({
+  completedItemIds: z.array(z.string()).max(20),
+  painNrs: z.number().int().min(0).max(10).nullable(),
+  comment: z.string().max(300).nullable(),
+});
+
+export const cheerInputSchema = z.object({ stamp: z.enum(CHEER_STAMPS) });
+
+// ---------- Gemini 出力スキーマ ----------
+const riskTagSuggestion = z.object({
+  code: z.enum(RISK_TAG_CODES),
+  reason: z.string(),
+  confidence: z.number().min(0).max(1),
+});
+
+const metricScores = z.object({
+  head_forward: z.number().min(0).max(10),
+  shoulder_tilt: z.number().min(0).max(10),
+  pelvic_tilt: z.number().min(0).max(10),
+  kyphosis: z.number().min(0).max(10),
+  knee_alignment: z.number().min(0).max(10),
+});
+
+export const aiPostureSchema = z.object({
+  scores: metricScores.describe('各指標の偏位スコア。0=理想的、10=著しい偏位'),
+  findings: z.array(z.string()).describe('セラピスト向けの所見（日本語・簡潔に）'),
+  riskTags: z.array(riskTagSuggestion),
+});
+export type AiPosture = z.infer<typeof aiPostureSchema>;
+
+export const aiCompareSchema = z.object({
+  commentMember: z.string().describe('参加者向け。専門用語を避けた、やさしく前向きな日本語で3〜4文'),
+  commentTherapist: z.string().describe('セラピスト向けの専門的所見'),
+  improvements: z.array(z.string()),
+  metricsDiff: z.object({
+    head_forward: z.number(),
+    shoulder_tilt: z.number(),
+    pelvic_tilt: z.number(),
+    kyphosis: z.number(),
+    knee_alignment: z.number(),
+  }).describe('After - Before のスコア差。マイナスは改善'),
+});
+export type AiCompare = z.infer<typeof aiCompareSchema>;
+
+export const aiKarteSchema = z.object({
+  soap: z.object({ s: z.string(), o: z.string(), a: z.string(), p: z.string() }),
+  measurements: z.array(z.object({ item: z.string(), value: z.string(), side: z.string().nullable() })),
+  contraindications: z.array(z.object({ name: z.string(), exerciseId: z.string().nullable(), reason: z.string() })),
+  suggestedTags: z.array(riskTagSuggestion),
+});
+export type AiKarte = z.infer<typeof aiKarteSchema>;
+
+export const aiRiskSchema = z.object({ tags: z.array(riskTagSuggestion) });
+export type AiRisk = z.infer<typeof aiRiskSchema>;
+
+export const aiPrescriptionSchema = z.object({
+  title: z.string(),
+  rationale: z.string(),
+  items: z.array(prescriptionItemInputSchema),
+});
+export type AiPrescription = z.infer<typeof aiPrescriptionSchema>;
+
+export const aiTranscribeSchema = z.object({ transcript: z.string() });

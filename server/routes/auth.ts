@@ -1,0 +1,192 @@
+import { Hono } from 'hono';
+import type { AppEnv } from '../env';
+import { qrLinkSchema, qrRegisterSchema, relinkSchema, therapistLoginSchema, updateMeSchema } from '../../shared/schemas';
+import type { ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
+import {
+  clearAuthCookies,
+  generateUniqueMemberCode,
+  getMe,
+  issueDeviceCookie,
+  issueSessionCookie,
+  requireAuth,
+  resolveSessionUser,
+  verifyPassword,
+} from '../lib/auth';
+import { fail, nowIso, parseBody, uid } from '../lib/util';
+
+export const authRoutes = new Hono<AppEnv>();
+
+authRoutes.post('/auth/login', async (c) => {
+  const body = await parseBody(c, therapistLoginSchema);
+  const row = await c.env.DB.prepare(
+    "SELECT id, role, password_hash FROM users WHERE login_id = ? AND role = 'therapist'",
+  )
+    .bind(body.loginId)
+    .first<{ id: string; role: 'therapist'; password_hash: string | null }>();
+
+  if (!row || !(await verifyPassword(body.password, row.password_hash))) {
+    fail(401, 'invalid_credentials', 'ログインIDまたはパスワードが正しくありません');
+  }
+  await issueSessionCookie(c, { id: row.id, role: 'therapist' });
+  const me = await getMe(c.env.DB, row.id);
+  return c.json({ data: me });
+});
+
+authRoutes.post('/auth/logout', (c) => {
+  clearAuthCookies(c);
+  return c.json({ data: { ok: true } });
+});
+
+authRoutes.get('/auth/me', async (c) => {
+  const user = await resolveSessionUser(c);
+  if (!user) return c.json({ data: null });
+  const me = await getMe(c.env.DB, user.id);
+  return c.json({ data: me });
+});
+
+authRoutes.post('/auth/device', async (c) => {
+  const user = await resolveSessionUser(c);
+  if (!user || user.role !== 'member') {
+    return c.json({ data: null });
+  }
+  const me = await getMe(c.env.DB, user.id);
+  return c.json({ data: me });
+});
+
+authRoutes.patch('/me', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = await parseBody(c, updateMeSchema);
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  if (body.nickname !== undefined) {
+    sets.push('nickname = ?');
+    vals.push(body.nickname || null);
+  }
+  if (body.fontScale !== undefined) {
+    sets.push('font_scale = ?');
+    vals.push(body.fontScale);
+  }
+  if (sets.length > 0) {
+    sets.push('updated_at = ?');
+    vals.push(nowIso(), user.id);
+    await c.env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
+  }
+  const me = await getMe(c.env.DB, user.id);
+  return c.json({ data: me });
+});
+
+// 会場QRコードの解決
+authRoutes.get('/auth/qr/event/:token', async (c) => {
+  const token = c.req.param('token');
+  const ev = await c.env.DB.prepare(
+    "SELECT id, title, start_at, venue FROM events WHERE checkin_token = ? AND status != 'cancelled'",
+  )
+    .bind(token)
+    .first<{ id: string; title: string; start_at: string; venue: string | null }>();
+  if (!ev) fail(404, 'not_found', '有効なイベントQRコードが見つかりません');
+
+  const user = await resolveSessionUser(c);
+  let linkedMember = null;
+  let participantStatus: ParticipantStatus | null = null;
+  if (user && user.role === 'member') {
+    linkedMember = await getMe(c.env.DB, user.id);
+    const ep = await c.env.DB.prepare('SELECT status FROM event_participants WHERE event_id = ? AND member_id = ?')
+      .bind(ev.id, user.id)
+      .first<{ status: ParticipantStatus }>();
+    participantStatus = ep?.status ?? null;
+  }
+
+  const res: QrEventInfo = {
+    event: { id: ev.id, title: ev.title, startAt: ev.start_at, venue: ev.venue },
+    linkedMember,
+    participantStatus,
+  };
+  return c.json({ data: res });
+});
+
+// 招待/再連携QRの解決
+authRoutes.get('/auth/qr/invite/:code', async (c) => {
+  const code = c.req.param('code');
+  const row = await c.env.DB.prepare(
+    "SELECT name, member_code, invite_expires_at FROM users WHERE invite_code = ? AND role = 'member'",
+  )
+    .bind(code)
+    .first<{ name: string; member_code: string | null; invite_expires_at: string | null }>();
+
+  if (!row || !row.member_code) fail(404, 'not_found', '招待QRコードが無効です');
+  if (row.invite_expires_at && row.invite_expires_at < nowIso()) {
+    fail(400, 'expired', '招待QRコードの有効期限が切れています');
+  }
+  const info: QrInviteInfo = { memberName: row.name, memberCode: row.member_code };
+  return c.json({ data: info });
+});
+
+// 会場QRからの初回登録 → 会員ID発行 + 端末連携 + 当日チェックイン
+authRoutes.post('/auth/qr/register', async (c) => {
+  const body = await parseBody(c, qrRegisterSchema);
+  const ev = await c.env.DB.prepare(
+    "SELECT id, therapist_id FROM events WHERE checkin_token = ? AND status != 'cancelled'",
+  )
+    .bind(body.eventToken)
+    .first<{ id: string; therapist_id: string }>();
+  if (!ev) fail(404, 'not_found', '有効なイベントQRコードが見つかりません');
+
+  const memberId = uid();
+  const memberCode = await generateUniqueMemberCode(c.env.DB);
+  const now = nowIso();
+  const nickname = body.nickname?.trim() || body.name.split(/\s+/)[0] || body.name;
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "INSERT INTO users (id, role, member_code, name, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, 'large', ?, ?)",
+    ).bind(memberId, memberCode, body.name, nickname, body.birthDate, now, now),
+    c.env.DB.prepare('INSERT INTO member_profiles (user_id, therapist_id) VALUES (?, ?)').bind(memberId, ev.therapist_id),
+    c.env.DB.prepare(
+      "INSERT INTO event_participants (event_id, member_id, status, reserved_at, checked_in_at, checkin_method) VALUES (?, ?, 'attended', ?, ?, 'qr')",
+    ).bind(ev.id, memberId, now, now),
+  ]);
+
+  await issueDeviceCookie(c, memberId);
+  await issueSessionCookie(c, { id: memberId, role: 'member' });
+  const me = await getMe(c.env.DB, memberId);
+  return c.json({ data: me }, 201);
+});
+
+// 個人招待/再連携QRでの端末連携
+authRoutes.post('/auth/qr/link', async (c) => {
+  const body = await parseBody(c, qrLinkSchema);
+  const row = await c.env.DB.prepare(
+    "SELECT id, invite_expires_at FROM users WHERE invite_code = ? AND role = 'member'",
+  )
+    .bind(body.inviteCode)
+    .first<{ id: string; invite_expires_at: string | null }>();
+
+  if (!row) fail(404, 'not_found', '招待QRコードが無効です');
+  if (row.invite_expires_at && row.invite_expires_at < nowIso()) {
+    fail(400, 'expired', '招待QRコードの有効期限が切れています');
+  }
+
+  await issueDeviceCookie(c, row.id);
+  await issueSessionCookie(c, { id: row.id, role: 'member' });
+  const me = await getMe(c.env.DB, row.id);
+  return c.json({ data: me });
+});
+
+// 会員ID + 生年月日で別端末を再連携
+authRoutes.post('/auth/relink', async (c) => {
+  const body = await parseBody(c, relinkSchema);
+  const row = await c.env.DB.prepare(
+    "SELECT id FROM users WHERE member_code = ? AND birth_date = ? AND role = 'member'",
+  )
+    .bind(body.memberCode, body.birthDate)
+    .first<{ id: string }>();
+
+  if (!row) {
+    fail(401, 'not_matched', '会員IDまたは生年月日が一致しません');
+  }
+
+  await issueDeviceCookie(c, row.id);
+  await issueSessionCookie(c, { id: row.id, role: 'member' });
+  const me = await getMe(c.env.DB, row.id);
+  return c.json({ data: me });
+});

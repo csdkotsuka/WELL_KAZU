@@ -1,0 +1,18 @@
+name = "wellnesslink"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+GEMINI_MODEL = "gemini-4-hydrogen"
+
+# 本番では `wrangler d1 create wellnesslink-db` で発行された ID に置き換える
+[[d1_databases]]
+binding = "DB"
+database_name = "wellnesslink-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wellnesslink-media"

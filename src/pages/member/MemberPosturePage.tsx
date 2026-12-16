@@ -1,0 +1,76 @@
+import { Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { PostureReport } from '../../../shared/types';
+import { ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
+import { ApiClientError, api } from '../../lib/api';
+import { formatDateJst } from '../../lib/format';
+
+export function MemberPosturePage() {
+  const [reports, setReports] = useState<PostureReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .get<PostureReport[]>('/me/posture-reports')
+      .then(setReports)
+      .catch((ex) => setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <LoadingCard />;
+
+  return (
+    <div className="space-y-4">
+      <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900">
+        <Sparkles className="h-6 w-6 text-sky-700" />
+        あなたの姿勢レポート
+      </h1>
+      <ErrorBanner message={err} />
+
+      {reports.length === 0 ? (
+        <GlassCard className="p-8 text-center">
+          <p className="text-lg font-black text-slate-900">まだ共有された姿勢レポートはありません</p>
+          <p className="mt-2 text-base font-bold text-slate-700">教室で体操の前後に写真を撮ると、変化のレポートが届きます。</p>
+        </GlassCard>
+      ) : (
+        reports.map((r) => (
+          <GlassCard key={r.id} className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-black text-slate-900">{r.eventTitle ?? '姿勢チェック'}</h2>
+              <span className="text-sm font-bold text-slate-700">{formatDateJst(r.createdAt)}</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <p className="bg-slate-100 py-1 text-center text-xs font-black text-slate-800">体操の前（Before）</p>
+                {(r.before.sideImageUrl || r.before.frontImageUrl) && (
+                  <img
+                    src={r.before.sideImageUrl || r.before.frontImageUrl || ''}
+                    alt="体操前の姿勢"
+                    className="h-52 w-full object-contain"
+                  />
+                )}
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-emerald-400 bg-white">
+                <p className="bg-emerald-100 py-1 text-center text-xs font-black text-emerald-950">体操の後（After）</p>
+                {(r.after.sideImageUrl || r.after.frontImageUrl) && (
+                  <img
+                    src={r.after.sideImageUrl || r.after.frontImageUrl || ''}
+                    alt="体操後の姿勢"
+                    className="h-52 w-full object-contain"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-sky-50 p-4">
+              <p className="text-xs font-black text-sky-900">先生からのコメント</p>
+              <p className="mt-1 text-base font-bold leading-relaxed text-slate-900">{r.commentMember}</p>
+            </div>
+          </GlassCard>
+        ))
+      )}
+    </div>
+  );
+}

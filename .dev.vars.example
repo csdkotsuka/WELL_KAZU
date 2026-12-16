@@ -1,0 +1,4 @@
+# ローカル開発用（.dev.vars にコピーして使用）
+SESSION_SECRET=change-me-to-a-long-random-string
+# 未設定の場合、AI機能はモック応答になります
+GEMINI_API_KEY=

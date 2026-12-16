@@ -1,0 +1,262 @@
+// API レスポンス型（フロント・API 共通）
+import type { CheerStamp, PostureMetric, RiskTagCode } from './constants';
+import type { AiPosture } from './schemas';
+
+export type Role = 'therapist' | 'member';
+export type FontScale = 'normal' | 'large' | 'xlarge';
+export type EventType = 'group' | 'personal';
+export type EventStatus = 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
+export type ParticipantStatus = 'reserved' | 'waitlisted' | 'cancelled' | 'attended' | 'absent';
+
+export interface ApiError {
+  error: { code: string; message: string };
+}
+
+export interface Me {
+  id: string;
+  role: Role;
+  name: string;
+  nickname: string | null;
+  memberCode: string | null;
+  fontScale: FontScale;
+}
+
+export interface QrEventInfo {
+  event: { id: string; title: string; startAt: string; venue: string | null };
+  linkedMember: Me | null;
+  participantStatus: ParticipantStatus | null;
+}
+
+export interface QrInviteInfo {
+  memberName: string;
+  memberCode: string;
+}
+
+export interface MemberRiskTag {
+  id: string;
+  code: RiskTagCode;
+  source: 'ai' | 'manual';
+  reason: string | null;
+  confidence: number | null;
+  status: 'suggested' | 'approved' | 'rejected';
+  createdAt: string;
+}
+
+export interface EventSummary {
+  id: string;
+  type: EventType;
+  title: string;
+  description: string | null;
+  venue: string | null;
+  startAt: string;
+  endAt: string;
+  capacity: number;
+  status: EventStatus;
+  reservedCount: number;
+  attendedCount: number;
+  myStatus: ParticipantStatus | null;
+}
+
+export interface EventDetail extends EventSummary {
+  checkinToken: string | null;
+  reviewPrescription: PrescriptionDetail | null;
+}
+
+export interface Participant {
+  memberId: string;
+  name: string;
+  nickname: string | null;
+  memberCode: string | null;
+  age: number | null;
+  status: ParticipantStatus;
+  checkedInAt: string | null;
+  checkinMethod: 'qr' | 'manual' | null;
+  tags: RiskTagCode[];
+}
+
+export interface RiskGroup {
+  code: RiskTagCode | 'none';
+  members: { memberId: string; name: string; status: ParticipantStatus }[];
+  conflicts: { exerciseId: string; exerciseName: string; alternativeName: string | null }[];
+}
+
+export interface BroadcastPreviewItem {
+  memberId: string;
+  name: string;
+  items: { exerciseId: string; exerciseName: string; replacedFrom: string | null }[];
+}
+
+export interface MemberListItem {
+  id: string;
+  name: string;
+  nameKana: string | null;
+  memberCode: string | null;
+  age: number | null;
+  tags: RiskTagCode[];
+  lastVisitAt: string | null;
+  pendingSuggestions: number;
+}
+
+export interface MemberDevice {
+  id: string;
+  label: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+export interface Intake {
+  id: string;
+  medicalHistory: string[];
+  painAreas: { area: string; nrs: number }[];
+  symptoms: string | null;
+  bpSystolic: number | null;
+  bpDiastolic: number | null;
+  fallHistory: number | null;
+  createdAt: string;
+}
+
+export interface MemberDetail {
+  id: string;
+  name: string;
+  nameKana: string | null;
+  nickname: string | null;
+  memberCode: string | null;
+  birthDate: string | null;
+  age: number | null;
+  gender: string | null;
+  phone: string | null;
+  notes: string | null;
+  inviteCode: string | null;
+  inviteExpiresAt: string | null;
+  tags: MemberRiskTag[];
+  latestIntake: Intake | null;
+  lastKarte: KarteRecord | null;
+  activePrescription: PrescriptionDetail | null;
+  devices: MemberDevice[];
+}
+
+export interface KarteRecord {
+  id: string;
+  memberId: string;
+  eventId: string | null;
+  transcript: string;
+  soap: { s: string; o: string; a: string; p: string };
+  measurements: { item: string; value: string; side: string | null }[];
+  contraindications: { name: string; exerciseId: string | null; reason: string }[];
+  aiGenerated: boolean;
+  createdAt: string;
+}
+
+export type TimelineItem =
+  | { kind: 'event'; id: string; occurredAt: string; title: string; eventType: EventType; status: ParticipantStatus }
+  | { kind: 'karte'; id: string; occurredAt: string; soap: KarteRecord['soap']; contraindications: string[] }
+  | { kind: 'posture'; id: string; occurredAt: string; beforeImage: string | null; afterImage: string | null; summary: string; shared: boolean }
+  | { kind: 'prescription'; id: string; occurredAt: string; title: string; itemCount: number; source: string }
+  | { kind: 'exercise_week'; id: string; occurredAt: string; weekStart: string; doneDays: string[]; avgPain: number | null };
+
+export interface Exercise {
+  id: string;
+  name: string;
+  description: string;
+  steps: string[];
+  cautions: string;
+  illustrationUrl: string | null;
+  videoUrl: string | null;
+  posture: 'standing' | 'sitting' | 'lying';
+  contraindicatedTags: RiskTagCode[];
+  alternativeExerciseId: string | null;
+  defaultReps: number | null;
+  defaultSets: number | null;
+  defaultHoldSec: number | null;
+}
+
+export interface PrescriptionItem {
+  id: string;
+  exercise: Exercise;
+  reps: number | null;
+  sets: number | null;
+  holdSec: number | null;
+  frequency: string | null;
+  note: string | null;
+}
+
+export interface PrescriptionDetail {
+  id: string;
+  memberId: string | null;
+  memberName: string | null;
+  memberCode: string | null;
+  therapistName: string;
+  title: string;
+  note: string | null;
+  source: string;
+  status: string;
+  createdAt: string;
+  items: PrescriptionItem[];
+}
+
+export interface PrescriptionSuggestion {
+  title: string;
+  rationale: string;
+  items: { exerciseId: string; reps: number | null; sets: number | null; holdSec: number | null; frequency: string | null; note: string | null }[];
+}
+
+export interface TodayChecklist {
+  date: string;
+  prescriptions: {
+    prescription: PrescriptionDetail;
+    completedItemIds: string[];
+    isCompleted: boolean;
+    painNrs: number | null;
+  }[];
+  streakDays: number;
+  unreadCheers: number;
+  nextEvent: EventSummary | null;
+}
+
+export interface PostureAssessment {
+  id: string;
+  memberId: string;
+  eventId: string | null;
+  phase: 'before' | 'after' | 'single';
+  frontImageUrl: string | null;
+  sideImageUrl: string | null;
+  analysis: AiPosture | null;
+  createdAt: string;
+}
+
+export interface PostureReport {
+  id: string;
+  memberId: string;
+  memberName: string;
+  eventId: string | null;
+  eventTitle: string | null;
+  before: PostureAssessment;
+  after: PostureAssessment;
+  commentMember: string;
+  commentTherapist: string;
+  metricsDiff: Partial<Record<PostureMetric, number>>;
+  sharedAt: string | null;
+  createdAt: string;
+}
+
+export interface FeedPost {
+  id: string;
+  memberId: string;
+  nickname: string;
+  message: string;
+  streakDays: number;
+  createdAt: string;
+  isMine: boolean;
+  cheers: Record<CheerStamp, number>;
+  myCheers: CheerStamp[];
+}
+
+export interface DashboardData {
+  todayEvents: EventSummary[];
+  upcomingEvents: EventSummary[];
+  pendingSuggestions: { memberId: string; name: string; count: number }[];
+  lowAdherence: { memberId: string; name: string; doneDays: number }[];
+  painIncrease: { memberId: string; name: string; latestPain: number }[];
+  aiMode: 'gemini' | 'mock';
+  model: string;
+}
