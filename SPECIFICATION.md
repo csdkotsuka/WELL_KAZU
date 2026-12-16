@@ -35,10 +35,34 @@ flowchart LR
 | 項目 | 内容 |
 |---|---|
 | ルーティング | `/api/*` → `functions/api/[[route]].ts`（Hono）、それ以外 → SPA（`index.html` フォールバック） |
-| バインディング | `DB`（D1）, `MEDIA`（R2）, `GEMINI_API_KEY`（Secret）, `GEMINI_MODEL`（既定 `gemini-2.5-flash`）, `SESSION_SECRET`（Secret） |
+| バインディング | `DB`（D1）, `MEDIA`（R2）, `GEMINI_API_KEY`（Secret）, `GEMINI_MODEL`（既定 **`gemini-4-hydrogen`**＝Gemini 4 Hydrogen）, `SESSION_SECRET`（Secret） |
 | ローカル開発 | `vite`（UI）＋ `wrangler pages dev`（Functions/D1/R2 をMiniflareでローカル実行）。Geminiキー未設定時はモック応答 |
-| 認証 | ログインID＋パスワード（PBKDF2ハッシュ）→ HttpOnly Cookie の署名付きセッション（HMAC-JWT, 有効期限14日）。ロール `therapist` / `member` |
-| 参加者の簡易ログイン | セラピストが発行する **招待QR / 6桁ログインコード** でもログイン可能（シニアのパスワード負担軽減） |
+| セラピスト認証 | ログインID＋パスワード（PBKDF2ハッシュ）→ HttpOnly Cookie の署名付きセッション（HMAC-JWT, 有効期限14日） |
+| 参加者認証 | **QRコードのみ**（パスワードなし）。詳細は 1.1 |
+
+### 1.1 参加者のQRログインとID連携
+
+```mermaid
+sequenceDiagram
+  participant P as 参加者スマホ
+  participant API as API
+  participant DB as D1
+  P->>API: QR読取（会場QR /q/e/:token または 個人招待QR /q/i/:code）
+  API->>DB: 端末Cookie(device_token)を照合
+  alt 初回（未連携の端末）
+    API-->>P: 初回登録画面（お名前・ニックネーム・生年月日）※招待QRは登録済みのため確認のみ
+    P->>API: 登録
+    API->>DB: users作成・会員ID発行（例 WL-4827）・member_devices に端末登録
+    API-->>P: 「あなたのIDは WL-4827 です」表示＋長期Cookie(1年)＋localStorageにID保存
+  else 2回目以降（連携済み端末）
+    API-->>P: 自動ログイン（「〇〇さん、おかえりなさい」）＋会場QRならワンタップでチェックイン
+  end
+```
+
+- **会員ID**：`WL-` ＋数字4桁（読み上げやすく、紙にも書きやすい）。初回QR読取時に発行し、画面と印刷シートに大きく表示。
+- **端末連携**：初回読取時に推測不能な `device_token`（256bit）を発行し、HttpOnly・1年の Cookie に保存（DBにはハッシュのみ）。端末には会員IDも保存し、次回からアプリを開く／QRを読むだけで自動ログイン。
+- **機種変更・別端末**：ログイン画面で「会員ID＋生年月日」を入力すると同じIDに連携（IDだけでは他人がなりすませるため生年月日で本人確認）。セラピストは顧客詳細から「再連携用QR」を発行することも可能。
+- セラピストは顧客詳細で連携端末一覧の確認・解除ができる。
 
 ---
 
@@ -48,8 +72,8 @@ flowchart LR
 
 | ID | パス | 画面名 | ロール | 主な機能 |
 |---|---|---|---|---|
-| C-01 | `/login` | ログイン | 共通 | ID/PW・ログインコード、ロール別にリダイレクト |
-| C-02 | `/invite/:code` | 招待ログイン | 参加者 | QR読取からワンタップでログイン |
+| C-01 | `/login` | ログイン | 共通 | セラピスト：ID/PW。参加者：「QRを読んでください」案内＋会員ID＋生年月日で再連携 |
+| C-02 | `/q/e/:token`, `/q/i/:code` | QRエントリー | 参加者 | 会場QR/個人招待QRの入口。初回登録→ID発行、2回目以降は自動ログイン（＋チェックイン） |
 | **T-01** | `/t` | ダッシュボード | セラピスト | 本日のイベント、要注意参加者、未承認AI提案、最近の実施状況 |
 | T-02 | `/t/events` | イベント一覧 | セラピスト | 集団/パーソナルの絞込、カレンダー/リスト切替、新規作成 |
 | T-03 | `/t/events/new`, `/t/events/:id/edit` | イベント作成・編集 | セラピスト | 種別、日時、会場、定員、説明 |
@@ -66,7 +90,7 @@ flowchart LR
 | P-01 | `/print/prescriptions/:id` | **A4印刷用チェックリスト** | 共通 | 大文字・イラスト枠・動画QR・31日チェック欄 |
 | **M-01** | `/m` | ホーム（今日の自主トレ） | 参加者 | 今日のチェックリスト、大きな完了ボタン、次回イベント |
 | M-02 | `/m/events` | イベント予約 | 参加者 | 予約・キャンセル、予約済み一覧 |
-| M-03 | `/m/checkin/:token` | チェックイン | 参加者 | 会場QR読取→ワンタップ受付完了 |
+| M-03 | `/q/e/:token`（C-02と共通） | チェックイン | 参加者 | 会場QR読取→（連携済みなら）ワンタップ受付完了 |
 | M-04 | `/m/exercises/:prescriptionId` | 自主トレ詳細 | 参加者 | 各種目の手順・動画、痛みスコア入力、印刷ボタン |
 | **M-05** | `/m/community` | 仲間のタイムライン | 参加者 | 同じイベント仲間の完了通知、拍手・応援スタンプ |
 | M-06 | `/m/posture` | 姿勢レポート | 参加者 | 共有されたBefore/After比較とコメント |
@@ -101,7 +125,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  INV["C-02 招待QR / C-01 ログイン"] --> M01["M-01 ホーム（今日の自主トレ）"]
+  INV["C-02 QRエントリー（初回はID発行）"] --> M01["M-01 ホーム（今日の自主トレ）"]
   M01 -- "下部タブ" --> M02["M-02 イベント予約"]
   M01 -- "下部タブ" --> M05["M-05 仲間のタイムライン"]
   M01 -- "下部タブ" --> M06["M-06 姿勢レポート"]
@@ -121,7 +145,7 @@ flowchart TD
 - 種別：`group`（集団体操）/ `personal`（パーソナル）。パーソナルは定員1・対象顧客を指定。
 - 定員管理：予約数 ≥ 定員でキャンセル待ち（`waitlisted`）。キャンセル発生時に繰上げ。
 - **QRチェックイン**：イベントごとにランダムな `checkin_token`（推測不能・当日のみ有効）。
-  - 方式A：受付キオスク(T-05)にQR掲示 → 参加者がスマホで読取 → `/m/checkin/:token` でワンタップ受付。
+  - 方式A：受付キオスク(T-05)にQR掲示 → 参加者がスマホで読取 → `/q/e/:token` で（初回は登録→ID発行のうえ）ワンタップ受付。
   - 方式B：セラピストが参加者リストで「出席」ボタンをワンタップ（スマホ非所持の方向け）。
   - 予約なし当日参加者はその場で予約＋出席を同時登録。
 - **復習メニュー一括配信**：イベントに「本日の復習メニュー」（処方テンプレート）を紐づけ、出席者全員に `prescriptions`（`source = event_broadcast`）を一括作成。禁忌タグを持つ参加者には該当種目を自動で代替種目へ置換し、セラピストが確認してから配信。
@@ -189,6 +213,7 @@ flowchart TD
 ```mermaid
 erDiagram
   users ||--o| member_profiles : "has"
+  users ||--o{ member_devices : "links"
   users ||--o{ events : "therapist hosts"
   events ||--o{ event_participants : "has"
   users ||--o{ event_participants : "joins"
@@ -220,11 +245,14 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 | role | TEXT | NOT NULL CHECK(role IN ('therapist','member')) | |
 | login_id | TEXT | UNIQUE NOT NULL | |
 | password_hash | TEXT | | PBKDF2（salt込み） |
-| login_code | TEXT | UNIQUE | 参加者用6桁コード（招待QR） |
+| member_code | TEXT | UNIQUE | 参加者の会員ID（`WL-4827`）。初回QR時に発行 |
+| invite_code | TEXT | UNIQUE | 個人招待/再連携QR用コード（使い捨て・7日有効） |
+| invite_expires_at | TEXT | | |
 | name | TEXT | NOT NULL | 氏名 |
 | name_kana | TEXT | | |
 | nickname | TEXT | | コミュニティ表示名 |
 | font_scale | TEXT | DEFAULT 'large' | 'normal'/'large'/'xlarge' |
+| birth_date | TEXT | | 参加者の生年月日（再連携時の本人確認） |
 | created_at / updated_at | TEXT | NOT NULL | |
 
 **member_profiles** — 参加者の基本情報
@@ -232,7 +260,6 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 |---|---|---|
 | user_id | TEXT PK FK→users | |
 | therapist_id | TEXT FK→users | 担当セラピスト |
-| birth_date | TEXT | |
 | gender | TEXT | |
 | phone | TEXT | |
 | emergency_contact | TEXT | |
@@ -414,6 +441,16 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 | stamp | TEXT | 'clap' / 'muscle' / 'flower' / 'fire' |
 | created_at | TEXT | UNIQUE(post_id, from_member_id, stamp) |
 
+**member_devices** — 参加者の連携端末
+| カラム | 型 | 説明 |
+|---|---|---|
+| id | TEXT PK | |
+| member_id | TEXT FK→users | |
+| token_hash | TEXT UNIQUE | device_token の SHA-256 |
+| label | TEXT | User-Agent から推定（例：iPhone Safari） |
+| created_at / last_used_at | TEXT | |
+| revoked_at | TEXT NULL | 解除日時 |
+
 **media_objects** — R2オブジェクト管理
 | カラム | 型 | 説明 |
 |---|---|---|
@@ -432,7 +469,7 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 
 ### 4.3 シードデータ（デモ）
 - セラピスト1名：`therapist` / `demo1234`（小塚 先生）
-- 参加者5名：膝痛・円背・高血圧・バランス低下・特記なしの典型ケース、各ログインコード付き
+- 参加者5名：膝痛・円背・高血圧・バランス低下・特記なしの典型ケース、各会員ID（WL-0001〜0005）・招待QR付き
 - イベント1件：「いきいき健康体操教室」（本日 10:00、定員20、5名予約、うち3名出席済み）
 - エクササイズ8種、処方・実施ログ・応援投稿・カルテのサンプル（タイムライン確認用）
 
@@ -446,7 +483,12 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 | メソッド | パス | 権限 | 説明 |
 |---|---|---|---|
 | POST | `/auth/login` | 🔓 | ID/PWログイン |
-| POST | `/auth/login-code` | 🔓 | 6桁コード/招待QRでログイン |
+| GET | `/auth/qr/event/:token` | 🔓 | 会場QRの解決（イベント情報＋端末が連携済みか） |
+| GET | `/auth/qr/invite/:code` | 🔓 | 招待QRの解決（対象者名の確認） |
+| POST | `/auth/qr/register` | 🔓 | 初回登録（会場QR経由）→ 会員ID発行＋端末連携 |
+| POST | `/auth/qr/link` | 🔓 | 招待QRで端末連携 |
+| POST | `/auth/device` | 🔓 | 端末Cookieで自動ログイン |
+| POST | `/auth/relink` | 🔓 | 会員ID＋生年月日で別端末を連携 |
 | POST | `/auth/logout` | | |
 | GET | `/auth/me` | | ログイン中ユーザー |
 | PATCH | `/me` | | ニックネーム・文字サイズ更新 |
@@ -465,7 +507,7 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 | POST | `/events/:id/reserve` | 👤 | 予約（定員超はキャンセル待ち） |
 | DELETE | `/events/:id/reserve` | 👤 | キャンセル |
 | GET | `/events/:id/checkin-qr` | 🩺 | チェックインURL/トークン（再発行可：POST） |
-| POST | `/checkin/:token` | 👤 | QRチェックイン |
+| POST | `/checkin/:token` | 👤 | QRチェックイン（連携済み端末） |
 | GET | `/events/:id/risk-groups` | 🩺 | リスク別グルーピング＋注意点＋メニューとの禁忌衝突 |
 | PUT | `/events/:id/review-menu` | 🩺 | 復習メニュー（テンプレート）設定 |
 | POST | `/events/:id/broadcast/preview` | 🩺 | 一括配信プレビュー（禁忌置換結果） |
@@ -475,7 +517,9 @@ IDはすべて `TEXT`（`crypto.randomUUID()`）、日時は ISO8601 UTC の `TE
 | メソッド | パス | 権限 | 説明 |
 |---|---|---|---|
 | GET | `/members?q&tag` | 🩺 | 顧客一覧 |
-| POST | `/members` | 🩺 | 顧客登録（ログインコード発行） |
+| POST | `/members` | 🩺 | 顧客登録（会員ID・招待QR発行） |
+| POST | `/members/:id/invite` | 🩺 | 再連携用QRの発行 |
+| GET / DELETE | `/members/:id/devices[/:deviceId]` | 🩺 | 連携端末の一覧・解除 |
 | GET | `/members/:id` | 🩺 | 詳細（プロフィール・タグ・前回サマリー） |
 | PATCH | `/members/:id` | 🩺 | 更新 |
 | GET | `/members/:id/timeline?types&cursor` | 🩺 | **統合タイムライン** |
