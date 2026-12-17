@@ -15,10 +15,10 @@ GEMINI_MODEL = "gemini-4-hydrogen"
 # 本番では `wrangler d1 create well-kazu-db` で発行された ID に置き換える
 [[d1_databases]]
 binding = "DB"
-database_name = "wellnesslink-db"
+database_name = "well-kazu-db"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "MEDIA"
-bucket_name = "wellnesslink-media"
+bucket_name = "well-kazu-media"
