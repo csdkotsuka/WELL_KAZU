@@ -39,7 +39,7 @@ export function TherapistLayout() {
   return (
     <div className="min-h-dvh pb-28">
       <header className="no-print sticky top-0 z-30 border-b border-white/70 bg-white/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -218,7 +218,7 @@ export function MemberLayout() {
   return (
     <div className="min-h-dvh pb-28">
       <header className="no-print sticky top-0 z-30 border-b border-white/70 bg-white/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-2.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -292,7 +292,7 @@ export function MemberLayout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-4xl px-4 py-5">
+      <main className="mx-auto max-w-2xl px-4 py-5">
         <Outlet />
       </main>
 
