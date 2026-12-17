@@ -1,6 +1,6 @@
-import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck } from 'lucide-react';
+import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck, UserPlus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { findRiskTag, PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
 import type {
@@ -26,6 +26,9 @@ export function EventDetailPage() {
   const [tab, setTab] = useState<'participants' | 'risk' | 'posture' | 'broadcast'>('participants');
   const [showQr, setShowQr] = useState(false);
   const [addMemberId, setAddMemberId] = useState('');
+  const [showNewMember, setShowNewMember] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newBirth, setNewBirth] = useState('1955-01-01');
 
   // 復習メニュー配信
   const [menuTitle, setMenuTitle] = useState('本日の復習メニュー');
@@ -128,6 +131,24 @@ export function EventDetailPage() {
     }
   }
 
+  async function createAndAddMember(e: FormEvent) {
+    e.preventDefault();
+    if (!id) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const created = await api.post<{ id: string }>('/members', { name: newName, birthDate: newBirth });
+      await api.post(`/events/${id}/participants`, { memberId: created.id, attended: true });
+      setShowNewMember(false);
+      setNewName('');
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '登録に失敗しました');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!ev) return <LoadingCard />;
 
   const checkinUrl = ev.checkinToken ? absUrl(`/q/e/${ev.checkinToken}`) : '';
@@ -140,9 +161,12 @@ export function EventDetailPage() {
         title={ev.title}
         subtitle={`${formatDateTimeJst(ev.startAt)} / ${ev.venue ?? '会場未定'} ・ 出席 ${ev.attendedCount} / 定員 ${ev.capacity}`}
         backTo={
-          <Link to="/t/events" className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-700 hover:text-slate-900">
+          <Link
+            to={ev.type === 'personal' ? '/t/personal' : '/t/events'}
+            className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-700 hover:text-slate-900"
+          >
             <ArrowLeft className="h-4 w-4" />
-            イベント一覧へ
+            {ev.type === 'personal' ? 'パーソナル一覧へ' : 'イベント一覧へ'}
           </Link>
         }
         action={
@@ -183,26 +207,32 @@ export function EventDetailPage() {
         <GlassCard className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-black text-slate-900">参加者・出欠リスト</h2>
-            {addableMembers.length > 0 && (
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="当日参加者を追加"
-                  value={addMemberId}
-                  onChange={(e) => setAddMemberId(e.target.value)}
-                  className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
-                >
-                  <option value="">参加者を追加…</option>
-                  {addableMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}（{m.memberCode}）
-                    </option>
-                  ))}
-                </select>
-                <Btn variant="secondary" disabled={!addMemberId} onClick={() => void addParticipant()}>
-                  出席で追加
-                </Btn>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {addableMembers.length > 0 && (
+                <>
+                  <select
+                    aria-label="当日参加者を追加"
+                    value={addMemberId}
+                    onChange={(e) => setAddMemberId(e.target.value)}
+                    className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
+                  >
+                    <option value="">既存顧客を追加…</option>
+                    {addableMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}（{m.memberCode}）
+                      </option>
+                    ))}
+                  </select>
+                  <Btn variant="secondary" disabled={!addMemberId} onClick={() => void addParticipant()}>
+                    出席で追加
+                  </Btn>
+                </>
+              )}
+              <Btn onClick={() => setShowNewMember(true)}>
+                <UserPlus className="h-4 w-4" />
+                新規顧客を登録
+              </Btn>
+            </div>
           </div>
 
           <ul className="space-y-3">
@@ -460,6 +490,40 @@ export function EventDetailPage() {
             {checkinUrl}
           </a>
         </div>
+      </Modal>
+
+      <Modal open={showNewMember} title="新規顧客を登録して出席追加" onClose={() => setShowNewMember(false)}>
+        <form onSubmit={(e) => void createAndAddMember(e)} className="mt-4 space-y-3 text-left">
+          <div>
+            <label htmlFor="ev-new-name" className="mb-1 block text-sm font-extrabold text-slate-800">
+              お名前（必須）
+            </label>
+            <input
+              id="ev-new-name"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="山田 花子"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+            />
+          </div>
+          <div>
+            <label htmlFor="ev-new-birth" className="mb-1 block text-sm font-extrabold text-slate-800">
+              生年月日
+            </label>
+            <input
+              id="ev-new-birth"
+              type="date"
+              required
+              value={newBirth}
+              onChange={(e) => setNewBirth(e.target.value)}
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+            />
+          </div>
+          <Btn type="submit" disabled={busy} className="w-full">
+            {busy ? '登録中…' : '登録して出席にする'}
+          </Btn>
+        </form>
       </Modal>
     </div>
   );

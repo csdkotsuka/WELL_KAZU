@@ -1,20 +1,24 @@
-import { CalendarPlus, MapPin, Users } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { CalendarPlus, MapPin, Pencil, Users } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { EVENT_TYPE_LABEL } from '../../../shared/constants';
 import type { EventSummary } from '../../../shared/types';
-import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader } from '../../components/ui';
+import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
+
+function toJstParts(iso: string): { date: string; time: string } {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
+  return { date: d.toISOString().slice(0, 10), time: d.toISOString().slice(11, 16) };
+}
 
 export function EventsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'group' | 'personal'>('all');
-  const [showForm, setShowForm] = useState(false);
 
-  const [type, setType] = useState<'group' | 'personal'>('group');
+  // 追加・編集モーダル
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('松山市 みどり公民館 2F ホール');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -24,37 +28,70 @@ export function EventsPage() {
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const q = filter === 'all' ? '' : `?type=${filter}`;
-      setEvents(await api.get<EventSummary[]>(`/events${q}`));
+      setEvents(await api.get<EventSummary[]>('/events?type=group'));
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+  }, [load]);
 
-  async function onCreate(e: FormEvent) {
+  function openNew() {
+    setEditingId(null);
+    setTitle('');
+    setVenue('松山市 みどり公民館 2F ホール');
+    setDate(new Date().toISOString().slice(0, 10));
+    setStartTime('10:00');
+    setEndTime('11:30');
+    setCapacity(20);
+    setDescription('');
+    setModalOpen(true);
+  }
+
+  function openEdit(ev: EventSummary) {
+    const s = toJstParts(ev.startAt);
+    const e = toJstParts(ev.endAt);
+    setEditingId(ev.id);
+    setTitle(ev.title);
+    setVenue(ev.venue ?? '');
+    setDate(s.date);
+    setStartTime(s.time);
+    setEndTime(e.time);
+    setCapacity(ev.capacity);
+    setDescription(ev.description ?? '');
+    setModalOpen(true);
+  }
+
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setErr(null);
     setBusy(true);
     try {
-      const startAt = new Date(`${date}T${startTime}:00+09:00`).toISOString();
-      const endAt = new Date(`${date}T${endTime}:00+09:00`).toISOString();
-      await api.post('/events', { type, title, venue, startAt, endAt, capacity, description });
-      setShowForm(false);
-      setTitle('');
-      setDescription('');
+      const payload = {
+        type: 'group' as const,
+        title,
+        venue,
+        startAt: new Date(`${date}T${startTime}:00+09:00`).toISOString(),
+        endAt: new Date(`${date}T${endTime}:00+09:00`).toISOString(),
+        capacity,
+        description,
+      };
+      if (editingId) {
+        await api.patch(`/events/${editingId}`, payload);
+      } else {
+        await api.post('/events', payload);
+      }
+      setModalOpen(false);
       await load();
     } catch (ex) {
-      setErr(ex instanceof ApiClientError ? ex.message : '作成に失敗しました');
+      setErr(ex instanceof ApiClientError ? ex.message : '保存に失敗しました');
     } finally {
       setBusy(false);
     }
@@ -63,54 +100,81 @@ export function EventsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="イベント管理"
-        subtitle="集団体操・パーソナルトレーニングの日程と定員"
+        title="イベント（集団体操）"
+        subtitle="追加・編集、受付QR・顧客登録・リスクグループ"
         action={
-          <Btn onClick={() => setShowForm((v) => !v)}>
+          <Btn onClick={openNew}>
             <CalendarPlus className="h-4 w-4" />
-            {showForm ? '閉じる' : '新規イベント'}
+            イベントを追加
           </Btn>
         }
       />
 
       <ErrorBanner message={err} />
 
-      {showForm && (
-        <GlassCard>
-          <form onSubmit={(e) => void onCreate(e)} className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="ev-type" className="mb-1 block text-sm font-extrabold text-slate-800">
-                種別
-              </label>
-              <select
-                id="ev-type"
-                value={type}
-                onChange={(e) => {
-                  const v = e.target.value === 'personal' ? 'personal' : 'group';
-                  setType(v);
-                  setCapacity(v === 'personal' ? 1 : 20);
-                }}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
-              >
-                <option value="group">集団体操</option>
-                <option value="personal">パーソナル</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="ev-title" className="mb-1 block text-sm font-extrabold text-slate-800">
-                イベント名
-              </label>
-              <input
-                id="ev-title"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="いきいき健康体操教室"
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
-              />
-            </div>
-            <div>
-              <label htmlFor="ev-date" className="mb-1 block text-sm font-extrabold text-slate-800">
+      {loading ? (
+        <LoadingCard />
+      ) : events.length === 0 ? (
+        <GlassCard className="p-8 text-center">
+          <p className="text-lg font-black text-slate-900">集団体操イベントがまだありません</p>
+        </GlassCard>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {events.map((ev) => (
+            <GlassCard key={ev.id} className="flex flex-col justify-between space-y-3">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-950">
+                    {formatDateTimeJst(ev.startAt)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(ev)}
+                    aria-label={`${ev.title} を編集`}
+                    className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    編集
+                  </button>
+                </div>
+                <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
+                {ev.venue && (
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                    <MapPin className="h-4 w-4 shrink-0" />
+                    {ev.venue}
+                  </p>
+                )}
+                <p className="flex items-center gap-1.5 text-base font-extrabold text-slate-900">
+                  <Users className="h-4 w-4 shrink-0" />
+                  出席 {ev.attendedCount} 名 / 予約 {ev.reservedCount} 名（定員 {ev.capacity}）
+                </p>
+              </div>
+              <Link to={`/t/events/${ev.id}`} className="block pt-1">
+                <Btn className="w-full">詳細・顧客登録・QR受付</Btn>
+              </Link>
+            </GlassCard>
+          ))}
+        </div>
+      )}
+
+      <Modal open={modalOpen} title={editingId ? 'イベントを編集' : '新しい集団体操イベント'} onClose={() => setModalOpen(false)}>
+        <form onSubmit={(e) => void onSubmit(e)} className="mt-4 space-y-3 text-left">
+          <div>
+            <label htmlFor="ev-title" className="mb-1 block text-sm font-extrabold text-slate-800">
+              イベント名
+            </label>
+            <input
+              id="ev-title"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="いきいき健康体操教室"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="col-span-3 sm:col-span-1">
+              <label htmlFor="ev-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                 開催日
               </label>
               <input
@@ -119,50 +183,50 @@ export function EventsPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="ev-start" className="mb-1 block text-sm font-extrabold text-slate-800">
-                  開始
-                </label>
-                <input
-                  id="ev-start"
-                  type="time"
-                  required
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-3 text-base font-bold text-slate-900"
-                />
-              </div>
-              <div>
-                <label htmlFor="ev-end" className="mb-1 block text-sm font-extrabold text-slate-800">
-                  終了
-                </label>
-                <input
-                  id="ev-end"
-                  type="time"
-                  required
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-3 text-base font-bold text-slate-900"
-                />
-              </div>
+            <div>
+              <label htmlFor="ev-start" className="mb-1 block text-xs font-extrabold text-slate-800">
+                開始
+              </label>
+              <input
+                id="ev-start"
+                type="time"
+                required
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+              />
             </div>
             <div>
-              <label htmlFor="ev-venue" className="mb-1 block text-sm font-extrabold text-slate-800">
+              <label htmlFor="ev-end" className="mb-1 block text-xs font-extrabold text-slate-800">
+                終了
+              </label>
+              <input
+                id="ev-end"
+                type="time"
+                required
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="col-span-2">
+              <label htmlFor="ev-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
                 会場
               </label>
               <input
                 id="ev-venue"
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
             <div>
-              <label htmlFor="ev-cap" className="mb-1 block text-sm font-extrabold text-slate-800">
+              <label htmlFor="ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
                 定員
               </label>
               <input
@@ -172,74 +236,27 @@ export function EventsPage() {
                 max={200}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value))}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="ev-desc" className="mb-1 block text-sm font-extrabold text-slate-800">
-                説明・内容
-              </label>
-              <input
-                id="ev-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="椅子を使った転倒予防体操"
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
-              />
-            </div>
-            <div className="sm:col-span-2 flex justify-end">
-              <Btn type="submit" disabled={busy}>
-                {busy ? '保存中…' : 'イベントを作成'}
-              </Btn>
-            </div>
-          </form>
-        </GlassCard>
-      )}
-
-      <div className="flex gap-2">
-        {(['all', 'group', 'personal'] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`min-h-11 rounded-2xl px-4 py-2 text-sm font-extrabold transition ${
-              filter === f ? 'bg-slate-900 text-white' : 'bg-white/80 text-slate-800'
-            }`}
-          >
-            {f === 'all' ? 'すべて' : EVENT_TYPE_LABEL[f]}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <LoadingCard />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {events.map((ev) => (
-            <Link key={ev.id} to={`/t/events/${ev.id}`} className="block">
-              <GlassCard className="h-full space-y-2 transition hover:border-slate-900">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-950">
-                    {EVENT_TYPE_LABEL[ev.type]}
-                  </span>
-                  <span className="text-xs font-extrabold text-slate-700">{formatDateTimeJst(ev.startAt)}</span>
-                </div>
-                <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
-                {ev.venue && (
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
-                    <MapPin className="h-4 w-4" />
-                    {ev.venue}
-                  </p>
-                )}
-                <p className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
-                  <Users className="h-4 w-4" />
-                  出席 {ev.attendedCount} 名 / 予約 {ev.reservedCount} 名（定員 {ev.capacity}）
-                </p>
-              </GlassCard>
-            </Link>
-          ))}
-        </div>
-      )}
+          </div>
+          <div>
+            <label htmlFor="ev-desc" className="mb-1 block text-xs font-extrabold text-slate-800">
+              内容メモ
+            </label>
+            <input
+              id="ev-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="椅子を使った転倒予防体操"
+              className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+            />
+          </div>
+          <Btn type="submit" disabled={busy} className="w-full">
+            {busy ? '保存中…' : editingId ? '変更を保存' : 'イベントを作成'}
+          </Btn>
+        </form>
+      </Modal>
     </div>
   );
 }

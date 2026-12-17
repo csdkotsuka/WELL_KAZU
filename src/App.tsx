@@ -18,6 +18,7 @@ import { EventsPage } from './pages/therapist/EventsPage';
 import { ExercisesPage } from './pages/therapist/ExercisesPage';
 import { MemberDetailPage } from './pages/therapist/MemberDetailPage';
 import { MembersPage } from './pages/therapist/MembersPage';
+import { PersonalPage } from './pages/therapist/PersonalPage';
 import { PostureCapturePage } from './pages/therapist/PostureCapturePage';
 import { PostureReportPage } from './pages/therapist/PostureReportPage';
 import { PrescriptionNewPage } from './pages/therapist/PrescriptionNewPage';
@@ -60,6 +61,7 @@ export function App() {
             <Route index element={<DashboardPage />} />
             <Route path="events" element={<EventsPage />} />
             <Route path="events/:id" element={<EventDetailPage />} />
+            <Route path="personal" element={<PersonalPage />} />
             <Route path="members" element={<MembersPage />} />
             <Route path="members/:id" element={<MemberDetailPage />} />
             <Route path="members/:id/karte/new" element={<VoiceKartePage />} />
