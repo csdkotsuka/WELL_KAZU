@@ -166,10 +166,10 @@ export function TherapistLayout() {
         <Outlet />
       </main>
 
-      {/* フッタ固定の透過下部ナビ（モバイル中心） */}
+      {/* フッタ固定の透過下部ナビ */}
       <nav
         aria-label="下部メニュー"
-        className="no-print liquid-glass-bar fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-xl items-center justify-around rounded-3xl p-1.5 md:hidden"
+        className="no-print liquid-glass-bar fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-xl items-center justify-around rounded-3xl p-1.5"
       >
         {mainNav.map((it) => {
           const Icon = it.icon;
@@ -179,7 +179,7 @@ export function TherapistLayout() {
               to={it.to}
               end={it.end}
               className={({ isActive }) =>
-                `flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-xs font-extrabold transition ${
+                `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-sm font-extrabold transition ${
                   isActive ? 'bg-slate-900/90 text-white' : 'text-slate-900 hover:bg-white/60'
                 }`
               }

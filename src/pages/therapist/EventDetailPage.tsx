@@ -1,7 +1,7 @@
 import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck, UserPlus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { findRiskTag, PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
 import type {
   BroadcastPreviewItem,
@@ -18,6 +18,7 @@ import { absUrl, formatDateTimeJst } from '../../lib/format';
 
 export function EventDetailPage() {
   const { id } = useParams();
+  const nav = useNavigate();
   const [ev, setEv] = useState<EventDetail | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [groups, setGroups] = useState<RiskGroup[]>([]);
@@ -239,11 +240,16 @@ export function EventDetailPage() {
             {participants.map((p) => (
               <li
                 key={p.memberId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4"
+                onClick={() => nav(`/t/members/${p.memberId}`)}
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-slate-900"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link to={`/t/members/${p.memberId}`} className="text-lg font-black text-slate-900 underline decoration-slate-300">
+                    <Link
+                      to={`/t/members/${p.memberId}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-lg font-black text-slate-900 underline decoration-slate-400"
+                    >
                       {p.name}
                     </Link>
                     {p.age !== null && <span className="text-sm font-bold text-slate-700">({p.age}歳)</span>}
@@ -258,7 +264,7 @@ export function EventDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                   {p.status !== 'attended' ? (
                     <Btn onClick={() => void toggleStatus(p.memberId, 'attended')}>
                       <UserCheck className="h-4 w-4" />
