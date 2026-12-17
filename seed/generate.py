@@ -6,7 +6,7 @@
 """
 import json
 
-PW = "pbkdf2$100000$00j1w+JC2NbAN5/JGRpSOQ==$wpccui1MFnmEQ+Ut8eFNm9fCbvjjDhqwAT6ZGR6s2io="
+PW = "pbkdf2$100000$E+GCd3XQKXGthczoei3n4Q==$2s0mBB4XSVn2ATrNQEFL0GpJEPgX9HQlSyhoeIBDT60="
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
 
@@ -47,7 +47,7 @@ for i, (code, label, icon, color, avoid, alt) in enumerate(tags):
 
 # ---------- ユーザー ----------
 out.append(f"INSERT INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
-           f"('t1','therapist','therapist',{q(PW)},'小塚 和弘','コツカ カズヒロ','こつか先生','normal',{NOW},{NOW});")
+           f"('t1','therapist','kazu&yu_wellkazu',{q(PW)},'小塚 和弘','コツカ カズヒロ','こつか先生','normal',{NOW},{NOW});")
 
 members = [
     # id, code, name, kana, nickname, birth, gender, invite

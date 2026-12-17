@@ -43,7 +43,7 @@ export function PrintPrescriptionPage() {
       <header className="mb-5 border-b-4 border-slate-900 pb-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-sm font-extrabold text-slate-700">WellnessLink まいにち自主トレシート</p>
+            <p className="text-sm font-extrabold text-slate-700">WELL_KAZU まいにち自主トレシート</p>
             <h1 className="text-3xl font-black text-slate-900">{rx.title}</h1>
           </div>
           <div className="text-right text-base font-bold">

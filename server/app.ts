@@ -7,6 +7,7 @@ import { eventRoutes } from './routes/events';
 import { feedRoutes } from './routes/feed';
 import { karteRoutes } from './routes/karte';
 import { memberRoutes } from './routes/members';
+import { passkeyRoutes } from './routes/passkey';
 import { postureRoutes } from './routes/posture';
 import { prescriptionRoutes } from './routes/prescriptions';
 
@@ -23,6 +24,7 @@ app.onError((err, c) => {
 app.get('/health', (c) => c.json({ data: { ok: true } }));
 
 app.route('/', authRoutes);
+app.route('/', passkeyRoutes);
 app.route('/', dashboardRoutes);
 app.route('/', eventRoutes);
 app.route('/', memberRoutes);

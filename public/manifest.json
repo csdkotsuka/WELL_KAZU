@@ -1,6 +1,6 @@
 {
-  "name": "WellnessLink（ウェルネスリンク）",
-  "short_name": "WellnessLink",
+  "name": "WELL_KAZU",
+  "short_name": "WELL_KAZU",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f7fb",

@@ -1,39 +1,81 @@
-import { AlertTriangle, Calendar, CheckCircle2, Plus, Sparkles, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, Calendar, CheckCircle2, Fingerprint, Plus, Sparkles, Trash2, Users } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
-import { formatDateTimeJst } from '../../lib/format';
+import { formatDateJst, formatDateTimeJst } from '../../lib/format';
+import { isPasskeySupported, registerPasskey } from '../../lib/passkey';
+
+interface PasskeyItem {
+  id: string;
+  label: string | null;
+  created_at: string;
+}
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
+  const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
+  const [pkMsg, setPkMsg] = useState<string | null>(null);
+  const [busyPk, setBusyPk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    api
-      .get<DashboardData>('/dashboard')
-      .then(setData)
-      .catch((ex) => setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました'));
+  const load = useCallback(async () => {
+    try {
+      const [d, pks] = await Promise.all([
+        api.get<DashboardData>('/dashboard'),
+        api.get<PasskeyItem[]>('/auth/passkeys'),
+      ]);
+      setData(d);
+      setPasskeys(pks);
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
+    }
   }, []);
 
-  if (err) return <ErrorBanner message={err} />;
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function onAddPasskey() {
+    setErr(null);
+    setPkMsg(null);
+    setBusyPk(true);
+    try {
+      await registerPasskey();
+      setPkMsg('この端末の Passkey を登録しました。次回から生体認証でログインできます。');
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Passkey 登録に失敗しました');
+    } finally {
+      setBusyPk(false);
+    }
+  }
+
+  async function onDeletePasskey(id: string) {
+    await api.del(`/auth/passkeys/${encodeURIComponent(id)}`);
+    await load();
+  }
+
+  if (err && !data) return <ErrorBanner message={err} />;
   if (!data) return <LoadingCard />;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="ダッシュボード"
+        title="管理者ダッシュボード"
         subtitle={`AIエンジン: ${data.model}（${data.aiMode === 'gemini' ? 'Gemini API接続中' : 'デモモック動作'}）`}
         action={
           <Link to="/t/events">
             <Btn>
               <Plus className="h-4 w-4" />
-              イベント作成
+              イベント管理
             </Btn>
           </Link>
         }
       />
+
+      <ErrorBanner message={err} />
 
       <div className="grid gap-5 md:grid-cols-2">
         {/* 本日のイベント */}
@@ -128,51 +170,56 @@ export function DashboardPage() {
               </ul>
             )}
           </div>
-
-          {data.painIncrease.length > 0 && (
-            <div>
-              <h3 className="text-sm font-extrabold text-rose-900">痛みスコア高め（NRS 5以上）</h3>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {data.painIncrease.map((p) => (
-                  <li key={p.memberId}>
-                    <Link
-                      to={`/t/members/${p.memberId}`}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl border border-rose-400 bg-rose-50 px-3 py-1.5 text-sm font-extrabold text-rose-950"
-                    >
-                      {p.name}（NRS {p.latestPain}）
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </GlassCard>
       </div>
 
-      {/* 今後のイベント */}
-      {data.upcomingEvents.length > 0 && (
-        <GlassCard className="space-y-3">
-          <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-            <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-            今後の予定
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.upcomingEvents.map((ev) => (
-              <Link
-                key={ev.id}
-                to={`/t/events/${ev.id}`}
-                className="rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-slate-900"
-              >
-                <p className="text-xs font-extrabold text-slate-700">{formatDateTimeJst(ev.startAt)}</p>
-                <h3 className="mt-1 text-base font-black text-slate-900">{ev.title}</h3>
-                <p className="mt-1 text-sm font-bold text-slate-700">
-                  予約 {ev.reservedCount}/{ev.capacity} 名
-                </p>
-              </Link>
-            ))}
+      {/* 管理者 Passkey 管理 */}
+      <GlassCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <Fingerprint className="h-5 w-5 text-slate-900" />
+              管理者 Passkey（生体認証ログイン）
+            </h2>
+            <p className="text-sm font-bold text-slate-700">
+              2人の管理者それぞれのスマホ・PCで登録すると、次回からパスワードなしで入れます。
+            </p>
           </div>
-        </GlassCard>
-      )}
+          {isPasskeySupported() && (
+            <Btn disabled={busyPk} onClick={() => void onAddPasskey()}>
+              <Fingerprint className="h-4 w-4" />
+              {busyPk ? '登録中…' : 'この端末を Passkey 登録'}
+            </Btn>
+          )}
+        </div>
+
+        {pkMsg && (
+          <p className="flex items-center gap-1.5 rounded-2xl bg-emerald-100 p-3 text-sm font-black text-emerald-950">
+            <CheckCircle2 className="h-4 w-4" />
+            {pkMsg}
+          </p>
+        )}
+
+        {passkeys.length > 0 && (
+          <ul className="space-y-2">
+            {passkeys.map((pk) => (
+              <li key={pk.id} className="flex items-center justify-between rounded-2xl bg-white/90 px-4 py-2.5 text-sm font-bold">
+                <span>
+                  {pk.label ?? 'Passkey'}（登録: {formatDateJst(pk.created_at)}）
+                </span>
+                <button
+                  type="button"
+                  aria-label="Passkeyを削除"
+                  onClick={() => void onDeletePasskey(pk.id)}
+                  className="rounded-xl p-2 text-rose-700 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </GlassCard>
     </div>
   );
 }
