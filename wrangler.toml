@@ -16,9 +16,10 @@ GEMINI_MODEL = "gemini-4-hydrogen"
 [[d1_databases]]
 binding = "DB"
 database_name = "well-kazu-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "2aafe5b7-1241-4ad2-8930-72a5016135d8"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "well-kazu-media"
+# R2 有効化・バケット作成後にコメントを外してください
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "well-kazu-media"

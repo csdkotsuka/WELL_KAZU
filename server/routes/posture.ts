@@ -27,6 +27,7 @@ postureRoutes.post('/media/upload', requireTherapist, async (c) => {
   const ext = mime.split('/')[1]?.replace('mpeg', 'mp3') ?? 'bin';
   const key = `${k}/${owner ?? 'common'}/${uid()}.${ext}`;
 
+  if (!c.env.MEDIA) fail(500, 'r2_not_configured', '画像ストレージ（R2）がまだ設定されていません');
   await c.env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mime } });
   await c.env.DB.prepare(
     'INSERT INTO media_objects (key, owner_member_id, kind, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -49,6 +50,7 @@ postureRoutes.get('/media/:key', requireAuth, async (c) => {
     fail(403, 'forbidden', 'この画像を表示する権限がありません');
   }
 
+  if (!c.env.MEDIA) fail(500, 'r2_not_configured', '画像ストレージ（R2）がまだ設定されていません');
   const obj = await c.env.MEDIA.get(key);
   if (!obj) fail(404, 'not_found', 'メディア実体が見つかりません');
 

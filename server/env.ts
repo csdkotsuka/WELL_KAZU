@@ -2,7 +2,7 @@ import type { Role } from '../shared/types';
 
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  MEDIA?: R2Bucket;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   SESSION_SECRET?: string;

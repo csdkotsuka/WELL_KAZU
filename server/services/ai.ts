@@ -56,8 +56,8 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function loadR2InlinePart(bucket: R2Bucket, key: string | null): Promise<{ inlineData: { mimeType: string; data: string } } | null> {
-  if (!key) return null;
+async function loadR2InlinePart(bucket: R2Bucket | undefined, key: string | null): Promise<{ inlineData: { mimeType: string; data: string } } | null> {
+  if (!bucket || !key) return null;
   const obj = await bucket.get(key);
   if (!obj) return null;
   const buf = await obj.arrayBuffer();
