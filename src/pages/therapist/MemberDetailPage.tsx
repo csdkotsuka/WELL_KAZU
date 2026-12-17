@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PARTICIPANT_STATUS_LABEL, RISK_TAGS, type RiskTagCode } from '../../../shared/constants';
 import type { MemberDetail, TimelineItem } from '../../../shared/types';
-import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateJst, formatDateTimeJst } from '../../lib/format';
 
@@ -463,32 +463,17 @@ export function MemberDetailPage() {
       </div>
 
       {/* 個人招待QRモーダル */}
-      {showInviteQr && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-black text-slate-900">{member.name} さん専用 招待QR</h2>
-              <button
-                type="button"
-                aria-label="閉じる"
-                onClick={() => setShowInviteQr(false)}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100"
-              >
-                <X className="h-6 w-6" />
-              </button>
-            </div>
-            <p className="mt-1 text-sm font-bold text-slate-700">会員ID: {member.memberCode}</p>
-            <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 p-5">
-              <QRCodeSVG value={inviteUrl} size={220} level="M" />
-            </div>
-            <div className="rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
-              <a href={inviteUrl} target="_blank" rel="noreferrer" className="underline">
-                {inviteUrl}
-              </a>
-            </div>
-          </div>
+      <Modal open={showInviteQr} title={`${member.name} さん専用 招待QR`} onClose={() => setShowInviteQr(false)}>
+        <p className="mt-1 text-sm font-bold text-slate-700">会員ID: {member.memberCode}</p>
+        <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 p-5">
+          <QRCodeSVG value={inviteUrl} size={220} level="M" />
         </div>
-      )}
+        <div className="rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
+          <a href={inviteUrl} target="_blank" rel="noreferrer" className="underline">
+            {inviteUrl}
+          </a>
+        </div>
+      </Modal>
     </div>
   );
 }

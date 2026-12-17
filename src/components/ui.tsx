@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { findRiskTag, type RiskTagCode } from '../../shared/constants';
 
 export function GlassCard({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -90,5 +91,55 @@ export function LoadingCard({ label = '読み込み中…' }: { label?: string }
     <GlassCard className="p-8 text-center">
       <p className="text-base font-extrabold text-slate-700">{label}</p>
     </GlassCard>
+  );
+}
+
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-black text-slate-900">{title}</h2>
+          <button
+            type="button"
+            aria-label="閉じる"
+            onClick={onClose}
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-900"
+          >
+            <X className="h-6 w-6" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck, X } from 'lucide-react';
+import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -12,7 +12,7 @@ import type {
   ParticipantStatus,
   RiskGroup,
 } from '../../../shared/types';
-import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateTimeJst } from '../../lib/format';
 
@@ -447,35 +447,20 @@ export function EventDetailPage() {
       )}
 
       {/* 受付キオスクQRモーダル（T-05） */}
-      {showQr && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-black text-slate-900">会場受付用 QRコード</h2>
-              <button
-                type="button"
-                aria-label="閉じる"
-                onClick={() => setShowQr(false)}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-900"
-              >
-                <X className="h-6 w-6" />
-              </button>
-            </div>
-            <p className="mt-2 text-sm font-bold text-slate-700">{ev.title}</p>
-            <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-5">
-              <QRCodeSVG value={checkinUrl} size={240} level="M" />
-            </div>
-            <p className="text-sm font-bold text-slate-700">
-              参加者のスマホカメラで読み取ると、初回はID発行、2回目以降は自動ログイン＋出席登録ができます。
-            </p>
-            <div className="mt-4 rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
-              <a href={checkinUrl} target="_blank" rel="noreferrer" className="underline">
-                {checkinUrl}
-              </a>
-            </div>
-          </div>
+      <Modal open={showQr} title="会場受付用 QRコード" onClose={() => setShowQr(false)}>
+        <p className="mt-2 text-sm font-bold text-slate-700">{ev.title}</p>
+        <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-5">
+          <QRCodeSVG value={checkinUrl} size={240} level="M" />
         </div>
-      )}
+        <p className="text-sm font-bold text-slate-700">
+          参加者のスマホカメラで読み取ると、初回はID発行、2回目以降は自動ログイン＋出席登録ができます。
+        </p>
+        <div className="mt-4 rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
+          <a href={checkinUrl} target="_blank" rel="noreferrer" className="underline">
+            {checkinUrl}
+          </a>
+        </div>
+      </Modal>
     </div>
   );
 }
