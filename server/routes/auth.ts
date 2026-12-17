@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
-import { qrLinkSchema, qrRegisterSchema, relinkSchema, therapistLoginSchema, updateMeSchema } from '../../shared/schemas';
+import { qrLinkSchema, qrRegisterSchema, quickLoginSchema, relinkSchema, therapistLoginSchema, updateMeSchema } from '../../shared/schemas';
 import type { ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
 import {
   clearAuthCookies,
@@ -172,17 +172,44 @@ authRoutes.post('/auth/qr/link', async (c) => {
   return c.json({ data: me });
 });
 
-// 会員ID + 生年月日で別端末を再連携
+// かんたんログイン用の参加者一覧（名前と会員IDのみ）
+authRoutes.get('/auth/quick-members', async (c) => {
+  const rows = await c.env.DB.prepare(
+    "SELECT id, name, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC LIMIT 12",
+  ).all<{ id: string; name: string; member_code: string | null }>();
+  return c.json({
+    data: rows.results.map((r) => ({ id: r.id, name: r.name, memberCode: r.member_code })),
+  });
+});
+
+// 参加者を選択してワンタップログイン
+authRoutes.post('/auth/quick-login', async (c) => {
+  const body = await parseBody(c, quickLoginSchema);
+  const row = await c.env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'member'")
+    .bind(body.memberId)
+    .first<{ id: string }>();
+  if (!row) fail(404, 'not_found', '参加者が見つかりません');
+
+  await issueDeviceCookie(c, row.id);
+  await issueSessionCookie(c, { id: row.id, role: 'member' });
+  const me = await getMe(c.env.DB, row.id);
+  return c.json({ data: me });
+});
+
+// 会員ID（＋生年月日は任意）で端末を連携
 authRoutes.post('/auth/relink', async (c) => {
   const body = await parseBody(c, relinkSchema);
-  const row = await c.env.DB.prepare(
-    "SELECT id FROM users WHERE member_code = ? AND birth_date = ? AND role = 'member'",
-  )
-    .bind(body.memberCode, body.birthDate)
-    .first<{ id: string }>();
+  const birth = body.birthDate?.trim();
+  const row = birth
+    ? await c.env.DB.prepare("SELECT id FROM users WHERE member_code = ? AND birth_date = ? AND role = 'member'")
+        .bind(body.memberCode, birth)
+        .first<{ id: string }>()
+    : await c.env.DB.prepare("SELECT id FROM users WHERE member_code = ? AND role = 'member'")
+        .bind(body.memberCode)
+        .first<{ id: string }>();
 
   if (!row) {
-    fail(401, 'not_matched', '会員IDまたは生年月日が一致しません');
+    fail(401, 'not_matched', '会員IDが見つかりません');
   }
 
   await issueDeviceCookie(c, row.id);

@@ -25,7 +25,11 @@ export const relinkSchema = z.object({
     .trim()
     .transform((v) => v.toUpperCase().replace(/^WL-?/, 'WL-'))
     .pipe(z.string().regex(/^WL-\d{4}$/, '会員IDは WL-1234 の形式です')),
-  birthDate: isoDate,
+  birthDate: z.string().optional(),
+});
+
+export const quickLoginSchema = z.object({
+  memberId: z.string().min(1),
 });
 
 export const updateMeSchema = z.object({
