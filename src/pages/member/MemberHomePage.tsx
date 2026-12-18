@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { TodayChecklist } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
+import { DailyConditionCard } from '../../components/wellness/DailyConditionCard';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
 
@@ -230,6 +231,9 @@ export function MemberHomePage() {
           );
         })
       )}
+
+      {/* Cheer 統合: 今日の体調チェック & 直近推移 */}
+      <DailyConditionCard todayDate={data.date} />
     </div>
   );
 }

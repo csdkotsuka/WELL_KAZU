@@ -18,6 +18,7 @@ import { Link, useParams } from 'react-router-dom';
 import { PARTICIPANT_STATUS_LABEL, RISK_TAGS, type RiskTagCode } from '../../../shared/constants';
 import type { MemberDetail, TimelineItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
+import { PeriodicEvalSection } from '../../components/wellness/PeriodicEvalSection';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateJst, formatDateTimeJst } from '../../lib/format';
 
@@ -362,8 +363,10 @@ export function MemberDetailPage() {
           )}
         </div>
 
-        {/* 右カラム：統合タイムライン */}
+        {/* 右カラム：統合タイムライン + Cheer 定期評価 */}
         <div className="space-y-4 lg:col-span-2">
+          <PeriodicEvalSection memberId={member.id} />
+
           <GlassCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-black text-slate-900">統合タイムライン</h2>

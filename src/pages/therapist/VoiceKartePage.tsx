@@ -1,9 +1,15 @@
-import { ArrowLeft, Mic, MicOff, Save, Sparkles } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowLeft, Mic, MicOff, Save, Sparkles, Table2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { findRiskTag, type RiskTagCode } from '../../../shared/constants';
 import type { AiKarte } from '../../../shared/schemas';
 import { Btn, ErrorBanner, GlassCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import {
+  createInitialRomMmtMap,
+  RomMmtGrid,
+  romMmtToMeasurements,
+  type RomMmtMap,
+} from '../../components/voice/RomMmtGrid';
 import { ApiClientError, api } from '../../lib/api';
 
 interface SpeechRecognitionEventLike {
@@ -27,12 +33,15 @@ export function VoiceKartePage() {
   const [transcript, setTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const shouldListenRef = useRef(false);
 
   const [soapS, setSoapS] = useState('');
   const [soapO, setSoapO] = useState('');
   const [soapA, setSoapA] = useState('');
   const [soapP, setSoapP] = useState('');
   const [measurements, setMeasurements] = useState<AiKarte['measurements']>([]);
+  const [romMmt, setRomMmt] = useState<RomMmtMap>(() => createInitialRomMmtMap());
+  const [showRomGrid, setShowRomGrid] = useState(true);
   const [contraindications, setContraindications] = useState<AiKarte['contraindications']>([]);
   const [suggestedTags, setSuggestedTags] = useState<AiKarte['suggestedTags']>([]);
   const [approvedTags, setApprovedTags] = useState<RiskTagCode[]>([]);
@@ -41,8 +50,16 @@ export function VoiceKartePage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      shouldListenRef.current = false;
+      recRef.current?.stop();
+    };
+  }, []);
+
   function toggleSpeech() {
     if (listening) {
+      shouldListenRef.current = false;
       recRef.current?.stop();
       setListening(false);
       return;
@@ -56,6 +73,7 @@ export function VoiceKartePage() {
       setErr('このブラウザは音声認識（Web Speech API）に非対応です。下のテキスト欄に直接入力してください。');
       return;
     }
+    shouldListenRef.current = true;
     const rec = new Ctor();
     rec.lang = 'ja-JP';
     rec.continuous = true;
@@ -68,8 +86,22 @@ export function VoiceKartePage() {
       }
       if (added) setTranscript((prev) => (prev ? `${prev}\n${added}` : added));
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      // 無音タイムアウト等では onend の自動再起動に任せる
+    };
+    rec.onend = () => {
+      if (shouldListenRef.current) {
+        window.setTimeout(() => {
+          try {
+            if (shouldListenRef.current) rec.start();
+          } catch {
+            setListening(false);
+          }
+        }, 300);
+      } else {
+        setListening(false);
+      }
+    };
     recRef.current = rec;
     rec.start();
     setListening(true);
@@ -102,12 +134,13 @@ export function VoiceKartePage() {
     setErr(null);
     setBusy(true);
     try {
+      const gridMeasurements = romMmtToMeasurements(romMmt);
       await api.post(`/members/${memberId}/karte`, {
         eventId: null,
         transcript,
         audioKey: null,
         soap: { s: soapS, o: soapO, a: soapA, p: soapP },
-        measurements,
+        measurements: [...measurements, ...gridMeasurements],
         contraindications,
         aiGenerated,
         approvedTags,
@@ -169,6 +202,19 @@ export function VoiceKartePage() {
           <Sparkles className="h-4 w-4" />
           {busy ? 'AI解析中…' : 'GeminiでSOAP整形・禁忌判定'}
         </Btn>
+      </GlassCard>
+
+      <GlassCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+            <Table2 className="h-5 w-5 text-sky-700" />
+            ROM / MMT 検査表（音声対応）
+          </h2>
+          <Btn variant="secondary" type="button" onClick={() => setShowRomGrid((v) => !v)}>
+            {showRomGrid ? '検査表をたたむ' : '検査表を開く'}
+          </Btn>
+        </div>
+        {showRomGrid && <RomMmtGrid values={romMmt} onChange={setRomMmt} />}
       </GlassCard>
 
       <GlassCard className="space-y-4">

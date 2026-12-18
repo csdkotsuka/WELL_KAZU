@@ -1,7 +1,9 @@
 import { ArrowLeft, Camera, Sparkles, SplitSquareHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { PoseGuideMode } from '../../../shared/constants';
 import type { PostureAssessment } from '../../../shared/types';
+import { LiveCameraCapture } from '../../components/posture/LiveCameraCapture';
 import { Btn, ErrorBanner, GlassCard, PageHeader, RiskTagBadge } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
@@ -16,6 +18,7 @@ export function PostureCapturePage() {
   const [phase, setPhase] = useState<'before' | 'after' | 'single'>('before');
   const [frontFile, setFrontFile] = useState<File | null>(null);
   const [sideFile, setSideFile] = useState<File | null>(null);
+  const [cameraTarget, setCameraTarget] = useState<'front' | 'side' | null>(null);
   const [history, setHistory] = useState<PostureAssessment[]>([]);
   const [beforeId, setBeforeId] = useState('');
   const [afterId, setAfterId] = useState('');
@@ -127,19 +130,39 @@ export function PostureCapturePage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-400 bg-white/80 p-4 text-center">
-            <Camera className="h-8 w-8 text-slate-700" />
-            <span className="mt-2 text-sm font-black text-slate-900">正面写真を撮影 / 選択</span>
-            <span className="mt-1 text-xs font-bold text-slate-600">{frontFile ? frontFile.name : 'タップしてカメラまたは画像'}</span>
-            <input type="file" accept="image/*" capture="environment" onChange={handleFile(setFrontFile)} className="sr-only" />
-          </label>
+          <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-slate-400 bg-white/80 p-4 text-center">
+            <div>
+              <Camera className="mx-auto h-8 w-8 text-slate-700" />
+              <p className="mt-2 text-sm font-black text-slate-900">正面写真</p>
+              <p className="mt-1 text-xs font-bold text-slate-600">{frontFile ? frontFile.name : '未選択'}</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Btn type="button" onClick={() => setCameraTarget('front')}>
+                ガイド付きカメラ
+              </Btn>
+              <label className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-50">
+                画像を選択
+                <input type="file" accept="image/*" onChange={handleFile(setFrontFile)} className="sr-only" />
+              </label>
+            </div>
+          </div>
 
-          <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-400 bg-white/80 p-4 text-center">
-            <Camera className="h-8 w-8 text-slate-700" />
-            <span className="mt-2 text-sm font-black text-slate-900">側面写真を撮影 / 選択</span>
-            <span className="mt-1 text-xs font-bold text-slate-600">{sideFile ? sideFile.name : 'タップしてカメラまたは画像'}</span>
-            <input type="file" accept="image/*" capture="environment" onChange={handleFile(setSideFile)} className="sr-only" />
-          </label>
+          <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-slate-400 bg-white/80 p-4 text-center">
+            <div>
+              <Camera className="mx-auto h-8 w-8 text-slate-700" />
+              <p className="mt-2 text-sm font-black text-slate-900">側面写真</p>
+              <p className="mt-1 text-xs font-bold text-slate-600">{sideFile ? sideFile.name : '未選択'}</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Btn type="button" onClick={() => setCameraTarget('side')}>
+                ガイド付きカメラ
+              </Btn>
+              <label className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-50">
+                画像を選択
+                <input type="file" accept="image/*" onChange={handleFile(setSideFile)} className="sr-only" />
+              </label>
+            </div>
+          </div>
         </div>
 
         <Btn disabled={busy || (!frontFile && !sideFile)} onClick={() => void onUploadAndAnalyze()}>
@@ -147,6 +170,19 @@ export function PostureCapturePage() {
           {busy ? 'アップロード・AI分析中…' : '登録してAI姿勢分析を実行'}
         </Btn>
       </GlassCard>
+
+      <LiveCameraCapture
+        open={cameraTarget !== null}
+        initialMode={(cameraTarget === 'side' ? 'side' : 'front') as PoseGuideMode}
+        onClose={() => setCameraTarget(null)}
+        onCapture={(file, mode) => {
+          if (cameraTarget === 'side' || mode === 'side') {
+            setSideFile(file);
+          } else {
+            setFrontFile(file);
+          }
+        }}
+      />
 
       {history.length >= 2 && (
         <GlassCard className="space-y-3">

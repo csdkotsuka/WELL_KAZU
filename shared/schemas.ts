@@ -225,3 +225,25 @@ export const aiPrescriptionSchema = z.object({
 export type AiPrescription = z.infer<typeof aiPrescriptionSchema>;
 
 export const aiTranscribeSchema = z.object({ transcript: z.string() });
+
+// ---------- Cheer 統合: 日次コンディション・定期評価 ----------
+export const dailyConditionInputSchema = z.object({
+  condition: z.number().int().min(1).max(5).nullable(),
+  weather: z.string().max(20).nullable(),
+  fatigue: z.number().int().min(0).max(10).nullable(),
+  painNrs: z.number().int().min(0).max(10).nullable(),
+  steps: z.number().int().min(0).max(100000).nullable(),
+  memo: z.string().max(300).nullable(),
+});
+
+export const periodicEvalInputSchema = z.object({
+  evalDate: isoDate,
+  cs30: z.number().int().min(0).max(100).nullable(),
+  gripR: z.number().min(0).max(120).nullable(),
+  gripL: z.number().min(0).max(120).nullable(),
+  oneLegR: z.number().min(0).max(300).nullable(),
+  oneLegL: z.number().min(0).max(300).nullable(),
+  tug: z.number().min(0).max(120).nullable(),
+  advice: z.string().max(1000).nullable(),
+  nextGoal: z.string().max(500).nullable(),
+});

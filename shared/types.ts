@@ -260,3 +260,31 @@ export interface DashboardData {
   aiMode: 'gemini' | 'mock';
   model: string;
 }
+
+export interface DailyConditionLog {
+  id: string;
+  memberId: string;
+  logDate: string;
+  condition: number | null;
+  weather: string | null;
+  fatigue: number | null;
+  painNrs: number | null;
+  steps: number | null;
+  memo: string | null;
+  updatedAt: string;
+}
+
+export interface PeriodicEvaluation {
+  id: string;
+  memberId: string;
+  evalDate: string;
+  cs30: number | null;
+  gripR: number | null;
+  gripL: number | null;
+  oneLegR: number | null;
+  oneLegL: number | null;
+  tug: number | null;
+  advice: string | null;
+  nextGoal: string | null;
+  createdAt: string;
+}

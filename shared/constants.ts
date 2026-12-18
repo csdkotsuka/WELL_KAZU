@@ -98,3 +98,49 @@ export const PARTICIPANT_STATUS_LABEL = {
 export const SESSION_COOKIE = 'wl_session';
 export const DEVICE_COOKIE = 'wl_device';
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+// ---------- Cheer 統合: 体調・天気 ----------
+export const CONDITION_OPTIONS = [
+  { value: 5, emoji: '😄', label: '絶好調' },
+  { value: 4, emoji: '🙂', label: '良い' },
+  { value: 3, emoji: '😐', label: 'ふつう' },
+  { value: 2, emoji: '😓', label: '少しつらい' },
+  { value: 1, emoji: '🤒', label: 'つらい' },
+] as const;
+
+export const WEATHER_OPTIONS = ['晴れ', 'くもり', '雨', '低気圧', '寒い'] as const;
+
+// ---------- VoiceKarte 統合: PT ROM/MMT 参考可動域（日本リハ医学会・日整会基準） ----------
+export interface PtRomMmtTemplate {
+  key: string;
+  joint: string;
+  motion: string;
+  refRom: number;
+}
+
+export const PT_ROM_MMT_TEMPLATES: readonly PtRomMmtTemplate[] = [
+  { key: 'shoulder_flex', joint: '肩関節', motion: '屈曲', refRom: 180 },
+  { key: 'shoulder_ext', joint: '肩関節', motion: '伸展', refRom: 50 },
+  { key: 'shoulder_abd', joint: '肩関節', motion: '外転', refRom: 180 },
+  { key: 'shoulder_er', joint: '肩関節', motion: '外旋', refRom: 60 },
+  { key: 'shoulder_ir', joint: '肩関節', motion: '内旋', refRom: 80 },
+  { key: 'elbow_flex', joint: '肘関節', motion: '屈曲', refRom: 145 },
+  { key: 'elbow_ext', joint: '肘関節', motion: '伸展', refRom: 0 },
+  { key: 'hip_flex', joint: '股関節', motion: '屈曲', refRom: 125 },
+  { key: 'hip_ext', joint: '股関節', motion: '伸展', refRom: 15 },
+  { key: 'hip_abd', joint: '股関節', motion: '外転', refRom: 45 },
+  { key: 'knee_flex', joint: '膝関節', motion: '屈曲', refRom: 130 },
+  { key: 'knee_ext', joint: '膝関節', motion: '伸展', refRom: 0 },
+  { key: 'ankle_df', joint: '足関節', motion: '背屈', refRom: 20 },
+  { key: 'ankle_pf', joint: '足関節', motion: '底屈', refRom: 45 },
+];
+
+// ---------- Alignment 統合: 姿勢ガイド種別 ----------
+export const POSE_GUIDE_MODES = ['front', 'side', 'back', 'squat'] as const;
+export type PoseGuideMode = (typeof POSE_GUIDE_MODES)[number];
+export const POSE_GUIDE_META: Record<PoseGuideMode, { label: string; hint: string }> = {
+  front: { label: '正面', hint: '頭・肩・骨盤を中央の線に合わせてください' },
+  side: { label: '側面', hint: '耳・肩・骨盤・外くるぶしを縦線に合わせてください' },
+  back: { label: '背面', hint: '背骨と肩甲骨の左右差が分かるように立ってください' },
+  squat: { label: 'スクワット', hint: '膝とつま先の向きが見える位置で撮影してください' },
+};

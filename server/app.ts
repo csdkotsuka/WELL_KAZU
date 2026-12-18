@@ -10,6 +10,7 @@ import { memberRoutes } from './routes/members';
 import { passkeyRoutes } from './routes/passkey';
 import { postureRoutes } from './routes/posture';
 import { prescriptionRoutes } from './routes/prescriptions';
+import { wellnessRoutes } from './routes/wellness';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -32,3 +33,4 @@ app.route('/', postureRoutes);
 app.route('/', karteRoutes);
 app.route('/', prescriptionRoutes);
 app.route('/', feedRoutes);
+app.route('/', wellnessRoutes);
