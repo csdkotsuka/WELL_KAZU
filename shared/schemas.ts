@@ -170,6 +170,10 @@ export const exerciseLogInputSchema = z.object({
 
 export const cheerInputSchema = z.object({ stamp: z.enum(CHEER_STAMPS) });
 
+export const chatMessageInputSchema = z.object({
+  message: z.string().trim().min(1, 'メッセージを入力してください').max(400, '400文字以内で入力してください'),
+});
+
 // ---------- Gemini 出力スキーマ ----------
 const riskTagSuggestion = z.object({
   code: z.enum(RISK_TAG_CODES),

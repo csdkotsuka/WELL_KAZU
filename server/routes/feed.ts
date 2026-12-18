@@ -1,52 +1,103 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import type { CheerStamp } from '../../shared/constants';
-import { cheerInputSchema } from '../../shared/schemas';
-import type { FeedPost } from '../../shared/types';
-import { requireMember } from '../lib/auth';
-import { nowIso, parseBody, uid } from '../lib/util';
+import { chatMessageInputSchema, cheerInputSchema } from '../../shared/schemas';
+import type { ChatMessage, ChatRoom, FeedPost, Role } from '../../shared/types';
+import { requireAuth, requireMember } from '../lib/auth';
+import { fail, nowIso, parseBody, uid } from '../lib/util';
 
 export const feedRoutes = new Hono<AppEnv>();
 
+// 同じ教室の仲間IDセットを取得
+async function getSameClassMemberIds(db: D1Database, userId: string, since: string): Promise<Set<string>> {
+  const rows = await db
+    .prepare(
+      `SELECT DISTINCT ep2.member_id
+       FROM event_participants ep1
+       JOIN event_participants ep2 ON ep2.event_id = ep1.event_id
+       JOIN events e ON e.id = ep1.event_id
+       WHERE ep1.member_id = ?
+         AND ep1.status IN ('attended', 'reserved')
+         AND ep2.status IN ('attended', 'reserved')
+         AND e.start_at >= ?`,
+    )
+    .bind(userId, since)
+    .all<{ member_id: string }>();
+  const set = new Set<string>();
+  for (const r of rows.results) {
+    set.add(r.member_id);
+  }
+  return set;
+}
+
 feedRoutes.get('/feed', requireMember, async (c) => {
   const user = c.get('user');
+  const scope = c.req.query('scope') === 'same' ? 'same' : 'all';
   const since = new Date(Date.now() - 90 * 86400_000).toISOString();
+  const sameClassIds = await getSameClassMemberIds(c.env.DB, user.id, since);
 
-  // 自分が参加したイベントの仲間（直近90日）＋自分
-  const rows = await c.env.DB.prepare(
-    `SELECT DISTINCT fp.id, fp.member_id, COALESCE(u.nickname, u.name) as nickname, fp.message, fp.streak_days, fp.created_at
-     FROM feed_posts fp
-     JOIN users u ON u.id = fp.member_id
-     WHERE fp.member_id = ?
-        OR fp.member_id IN (
-          SELECT ep2.member_id
-          FROM event_participants ep1
-          JOIN event_participants ep2 ON ep2.event_id = ep1.event_id
-          JOIN events e ON e.id = ep1.event_id
-          WHERE ep1.member_id = ? AND ep1.status = 'attended' AND ep2.status = 'attended' AND e.start_at >= ?
+  const rows =
+    scope === 'same'
+      ? await c.env.DB.prepare(
+          `SELECT DISTINCT fp.id, fp.member_id, COALESCE(u.nickname, u.name) as nickname, fp.message, fp.streak_days, fp.created_at
+           FROM feed_posts fp
+           JOIN users u ON u.id = fp.member_id
+           WHERE fp.created_at >= ?
+             AND (
+               fp.member_id = ?
+               OR fp.member_id IN (
+                 SELECT ep2.member_id
+                 FROM event_participants ep1
+                 JOIN event_participants ep2 ON ep2.event_id = ep1.event_id
+                 JOIN events e ON e.id = ep1.event_id
+                 WHERE ep1.member_id = ?
+                   AND ep1.status IN ('attended', 'reserved')
+                   AND ep2.status IN ('attended', 'reserved')
+                   AND e.start_at >= ?
+               )
+             )
+           ORDER BY fp.created_at DESC
+           LIMIT 40`,
         )
-     ORDER BY fp.created_at DESC
-     LIMIT 40`,
-  )
-    .bind(user.id, user.id, since)
-    .all<{ id: string; member_id: string; nickname: string; message: string; streak_days: number; created_at: string }>();
+          .bind(since, user.id, user.id, since)
+          .all<{ id: string; member_id: string; nickname: string; message: string; streak_days: number; created_at: string }>()
+      : await c.env.DB.prepare(
+          `SELECT fp.id, fp.member_id, COALESCE(u.nickname, u.name) as nickname, fp.message, fp.streak_days, fp.created_at
+           FROM feed_posts fp
+           JOIN users u ON u.id = fp.member_id
+           WHERE fp.created_at >= ?
+           ORDER BY fp.created_at DESC
+           LIMIT 40`,
+        )
+          .bind(since)
+          .all<{ id: string; member_id: string; nickname: string; message: string; streak_days: number; created_at: string }>();
 
   const postIds = rows.results.map((r) => r.id);
   const cheerRows =
     postIds.length > 0
       ? await c.env.DB.prepare(
-          `SELECT post_id, from_member_id, stamp FROM cheers WHERE post_id IN (${postIds.map(() => '?').join(',')})`,
+          `SELECT ch.post_id, ch.from_member_id, ch.stamp, COALESCE(u.nickname, u.name) as from_name
+           FROM cheers ch
+           JOIN users u ON u.id = ch.from_member_id
+           WHERE ch.post_id IN (${postIds.map(() => '?').join(',')})
+           ORDER BY ch.created_at DESC`,
         )
           .bind(...postIds)
-          .all<{ post_id: string; from_member_id: string; stamp: CheerStamp }>()
+          .all<{ post_id: string; from_member_id: string; stamp: CheerStamp; from_name: string }>()
       : { results: [] };
 
   const posts: FeedPost[] = rows.results.map((r) => {
     const cheers: Record<CheerStamp, number> = { clap: 0, muscle: 0, flower: 0, fire: 0 };
     const myCheers: CheerStamp[] = [];
+    const cheerUsers: string[] = [];
+    let totalCheers = 0;
     for (const ch of cheerRows.results) {
       if (ch.post_id !== r.id) continue;
       cheers[ch.stamp] = (cheers[ch.stamp] ?? 0) + 1;
+      totalCheers += 1;
+      if (!cheerUsers.includes(ch.from_name)) {
+        cheerUsers.push(ch.from_name);
+      }
       if (ch.from_member_id === user.id && !myCheers.includes(ch.stamp)) {
         myCheers.push(ch.stamp);
       }
@@ -59,8 +110,11 @@ feedRoutes.get('/feed', requireMember, async (c) => {
       streakDays: r.streak_days,
       createdAt: r.created_at,
       isMine: r.member_id === user.id,
+      isSameClass: r.member_id !== user.id && sameClassIds.has(r.member_id),
       cheers,
       myCheers,
+      cheerUsers,
+      totalCheers,
     };
   });
 
@@ -92,5 +146,177 @@ feedRoutes.delete('/feed/:postId/cheers/:stamp', requireMember, async (c) => {
   await c.env.DB.prepare('DELETE FROM cheers WHERE post_id = ? AND from_member_id = ? AND stamp = ?')
     .bind(c.req.param('postId'), user.id, c.req.param('stamp'))
     .run();
+  return c.json({ data: { ok: true } });
+});
+
+// ---------- 体操グループチャット ----------
+
+async function assertChatRoomAccess(db: D1Database, eventId: string, userId: string, role: Role): Promise<void> {
+  const ev = await db
+    .prepare('SELECT id, type, therapist_id FROM events WHERE id = ?')
+    .bind(eventId)
+    .first<{ id: string; type: string; therapist_id: string }>();
+  if (!ev || ev.type !== 'group') {
+    fail(404, 'not_found', '体操グループが見つかりません');
+  }
+  if (role === 'therapist') {
+    if (ev.therapist_id !== userId) {
+      fail(403, 'forbidden', 'このチャットルームにアクセスする権限がありません');
+    }
+    return;
+  }
+  const part = await db
+    .prepare(
+      `SELECT status FROM event_participants
+       WHERE event_id = ? AND member_id = ? AND status IN ('reserved', 'attended')`,
+    )
+    .bind(eventId, userId)
+    .first<{ status: string }>();
+  if (!part) {
+    fail(403, 'forbidden', 'この体操の会に参加・予約している方のみ利用できます');
+  }
+}
+
+feedRoutes.get('/chat/rooms', requireAuth, async (c) => {
+  const user = c.get('user');
+
+  const events =
+    user.role === 'therapist'
+      ? await c.env.DB.prepare(
+          `SELECT e.id, e.title, e.start_at, e.venue,
+                  (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status IN ('reserved', 'attended')) as participant_count
+           FROM events e
+           WHERE e.type = 'group' AND e.therapist_id = ?
+           ORDER BY e.start_at DESC
+           LIMIT 20`,
+        )
+          .bind(user.id)
+          .all<{ id: string; title: string; start_at: string; venue: string | null; participant_count: number }>()
+      : await c.env.DB.prepare(
+          `SELECT e.id, e.title, e.start_at, e.venue,
+                  (SELECT COUNT(*) FROM event_participants ep2 WHERE ep2.event_id = e.id AND ep2.status IN ('reserved', 'attended')) as participant_count
+           FROM events e
+           JOIN event_participants ep ON ep.event_id = e.id
+           WHERE e.type = 'group'
+             AND ep.member_id = ?
+             AND ep.status IN ('reserved', 'attended')
+           ORDER BY e.start_at DESC
+           LIMIT 20`,
+        )
+          .bind(user.id)
+          .all<{ id: string; title: string; start_at: string; venue: string | null; participant_count: number }>();
+
+  const rooms: ChatRoom[] = [];
+  for (const ev of events.results) {
+    const last = await c.env.DB.prepare(
+      `SELECT m.message, m.created_at, COALESCE(u.nickname, u.name) as sender_name
+       FROM event_chat_messages m
+       JOIN users u ON u.id = m.sender_id
+       WHERE m.event_id = ?
+       ORDER BY m.created_at DESC
+       LIMIT 1`,
+    )
+      .bind(ev.id)
+      .first<{ message: string; created_at: string; sender_name: string }>();
+
+    rooms.push({
+      eventId: ev.id,
+      title: ev.title,
+      startAt: ev.start_at,
+      venue: ev.venue,
+      participantCount: ev.participant_count,
+      lastMessage: last
+        ? { senderName: last.sender_name, message: last.message, createdAt: last.created_at }
+        : null,
+    });
+  }
+
+  return c.json({ data: rooms });
+});
+
+feedRoutes.get('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('eventId');
+  await assertChatRoomAccess(c.env.DB, eventId, user.id, user.role);
+
+  const rows = await c.env.DB.prepare(
+    `SELECT m.id, m.event_id, m.sender_id, COALESCE(u.nickname, u.name) as sender_name, u.role as sender_role, m.message, m.created_at
+     FROM event_chat_messages m
+     JOIN users u ON u.id = m.sender_id
+     WHERE m.event_id = ?
+     ORDER BY m.created_at ASC
+     LIMIT 100`,
+  )
+    .bind(eventId)
+    .all<{
+      id: string;
+      event_id: string;
+      sender_id: string;
+      sender_name: string;
+      sender_role: Role;
+      message: string;
+      created_at: string;
+    }>();
+
+  const messages: ChatMessage[] = rows.results.map((r) => ({
+    id: r.id,
+    eventId: r.event_id,
+    senderId: r.sender_id,
+    senderName: r.sender_name,
+    senderRole: r.sender_role,
+    message: r.message,
+    createdAt: r.created_at,
+    isMine: r.sender_id === user.id,
+  }));
+
+  return c.json({ data: messages });
+});
+
+feedRoutes.post('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('eventId');
+  await assertChatRoomAccess(c.env.DB, eventId, user.id, user.role);
+
+  const body = await parseBody(c, chatMessageInputSchema);
+  const id = uid();
+  const createdAt = nowIso();
+  await c.env.DB.prepare(
+    'INSERT INTO event_chat_messages (id, event_id, sender_id, message, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+    .bind(id, eventId, user.id, body.message, createdAt)
+    .run();
+
+  const sender = await c.env.DB.prepare('SELECT COALESCE(nickname, name) as sender_name, role FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<{ sender_name: string; role: Role }>();
+
+  const created: ChatMessage = {
+    id,
+    eventId,
+    senderId: user.id,
+    senderName: sender?.sender_name ?? '参加者',
+    senderRole: sender?.role ?? user.role,
+    message: body.message,
+    createdAt,
+    isMine: true,
+  };
+  return c.json({ data: created }, 201);
+});
+
+feedRoutes.delete('/chat/rooms/:eventId/messages/:messageId', requireAuth, async (c) => {
+  const user = c.get('user');
+  const eventId = c.req.param('eventId');
+  const messageId = c.req.param('messageId');
+  await assertChatRoomAccess(c.env.DB, eventId, user.id, user.role);
+
+  const msg = await c.env.DB.prepare('SELECT id, sender_id FROM event_chat_messages WHERE id = ? AND event_id = ?')
+    .bind(messageId, eventId)
+    .first<{ id: string; sender_id: string }>();
+  if (!msg) fail(404, 'not_found', 'メッセージが見つかりません');
+  if (msg.sender_id !== user.id && user.role !== 'therapist') {
+    fail(403, 'forbidden', '自分のメッセージのみ削除できます');
+  }
+
+  await c.env.DB.prepare('DELETE FROM event_chat_messages WHERE id = ?').bind(messageId).run();
   return c.json({ data: { ok: true } });
 });

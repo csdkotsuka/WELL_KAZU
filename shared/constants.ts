@@ -76,6 +76,13 @@ export const CHEER_STAMP_META: Record<CheerStamp, { emoji: string; label: string
   fire: { emoji: '🔥', label: '継続中' },
 };
 
+export const CHAT_QUICK_REPLIES = [
+  'お疲れさまでした！',
+  '今日も頑張りましょう！',
+  '楽しかったです',
+  'また次回もよろしくお願いします',
+] as const;
+
 export const POSTURE_METRICS = ['head_forward', 'shoulder_tilt', 'pelvic_tilt', 'kyphosis', 'knee_alignment'] as const;
 export type PostureMetric = (typeof POSTURE_METRICS)[number];
 export const POSTURE_METRIC_LABEL: Record<PostureMetric, string> = {

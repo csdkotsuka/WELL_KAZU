@@ -247,8 +247,35 @@ export interface FeedPost {
   streakDays: number;
   createdAt: string;
   isMine: boolean;
+  isSameClass: boolean;
   cheers: Record<CheerStamp, number>;
   myCheers: CheerStamp[];
+  cheerUsers: string[];
+  totalCheers: number;
+}
+
+export interface ChatRoom {
+  eventId: string;
+  title: string;
+  startAt: string;
+  venue: string | null;
+  participantCount: number;
+  lastMessage: {
+    senderName: string;
+    message: string;
+    createdAt: string;
+  } | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  eventId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: Role;
+  message: string;
+  createdAt: string;
+  isMine: boolean;
 }
 
 export interface DashboardData {
