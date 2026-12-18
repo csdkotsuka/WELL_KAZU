@@ -2,6 +2,7 @@
 
 理学療法士が健康体操イベント（集団体操）およびパーソナルトレーニングの指導・顧客管理を行う統合Webアプリケーションです。
 
+- **本番URL**: https://well-kazu.inteve-cloud.com/
 - **仕様書**: [`SPECIFICATION.md`](./SPECIFICATION.md)
 - **開発ルール**: [`AGENTS.md`](./AGENTS.md)
 

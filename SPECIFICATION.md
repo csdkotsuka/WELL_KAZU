@@ -37,6 +37,7 @@ flowchart LR
 
 | 項目 | 内容 |
 |---|---|
+| 本番URL | https://well-kazu.inteve-cloud.com/ |
 | ルーティング | `/api/*` → `functions/api/[[route]].ts`（Hono）、それ以外 → SPA（`index.html` フォールバック） |
 | バインディング | `DB`（D1）, `MEDIA`（R2）, `GEMINI_API_KEY`（Secret）, `GEMINI_MODEL`（既定 **`gemini-4-hydrogen`**＝Gemini 4 Hydrogen）, `SESSION_SECRET`（Secret） |
 | ローカル開発 | `vite`（UI）＋ `wrangler pages dev`（Functions/D1/R2 をMiniflareでローカル実行）。Geminiキー未設定時はモック応答 |
