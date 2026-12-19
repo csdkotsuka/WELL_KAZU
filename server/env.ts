@@ -6,6 +6,9 @@ export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   SESSION_SECRET?: string;
+  GOOGLE_CALENDAR_ID?: string;
+  GOOGLE_SERVICE_ACCOUNT_EMAIL?: string;
+  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?: string;
 }
 
 export interface SessionUser {

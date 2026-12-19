@@ -203,7 +203,8 @@ events = [
 ]
 for eid, title, desc, start_at, end_at, token in events:
     out.append(
-        f"INSERT INTO events VALUES ({q(eid)},'t1','group',{q(title)},{q(desc)},NULL,{q(start_at)},{q(end_at)},20,'completed',{q(token)},NULL,{q(start_at)},{q(end_at)});"
+        f"INSERT INTO events (id,therapist_id,type,title,description,venue,start_at,end_at,capacity,status,checkin_token,review_prescription_id,created_at,updated_at) VALUES "
+        f"({q(eid)},'t1','group',{q(title)},{q(desc)},NULL,{q(start_at)},{q(end_at)},20,'completed',{q(token)},NULL,{q(start_at)},{q(end_at)});"
     )
 
 # ---------- 参加記録 & 定期評価（体力測定） ----------

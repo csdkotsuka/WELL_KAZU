@@ -7,6 +7,7 @@ import type { BroadcastPreviewItem, EventDetail, EventSummary, Participant, Part
 import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
 import { loadPrescriptionDetail, mapExercise, type ExerciseRow } from '../lib/prescriptionHelper';
 import { ageFrom, fail, jstDate, nowIso, parseBody, parseJson, randomToken, uid } from '../lib/util';
+import { deleteGoogleCalendarEvent, isGoogleCalendarConfigured, upsertGoogleCalendarEvent } from '../services/gcal';
 
 export const eventRoutes = new Hono<AppEnv>();
 
@@ -82,9 +83,26 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
   const id = uid();
   const token = randomToken(16);
   const now = nowIso();
+
+  let googleEventId: string | null = null;
+  if (body.type === 'group') {
+    try {
+      googleEventId = await upsertGoogleCalendarEvent(c.env, {
+        title: body.title,
+        description: body.description ?? null,
+        venue: body.venue ?? null,
+        startAt: body.startAt,
+        endAt: body.endAt,
+        googleEventId: null,
+      });
+    } catch {
+      // カレンダー同期失敗時もイベント登録は継続する
+    }
+  }
+
   await c.env.DB.prepare(
-    `INSERT INTO events (id, therapist_id, type, title, description, venue, start_at, end_at, capacity, status, checkin_token, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO events (id, therapist_id, type, title, description, venue, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -98,12 +116,47 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
       body.capacity,
       body.status ?? 'scheduled',
       token,
+      googleEventId,
       now,
       now,
     )
     .run();
 
-  return c.json({ data: { id } }, 201);
+  return c.json({ data: { id, googleEventId } }, 201);
+});
+
+eventRoutes.post('/events/sync-calendar', requireTherapist, async (c) => {
+  if (!isGoogleCalendarConfigured(c.env)) {
+    fail(400, 'gcal_not_configured', 'GoogleカレンダーAPIの環境変数が未設定です。手順書に従って設定してください。');
+  }
+  const rows = await c.env.DB.prepare(
+    "SELECT id, title, description, venue, start_at, end_at, google_event_id FROM events WHERE type = 'group' AND status != 'cancelled' ORDER BY start_at ASC",
+  ).all<{
+    id: string;
+    title: string;
+    description: string | null;
+    venue: string | null;
+    start_at: string;
+    end_at: string;
+    google_event_id: string | null;
+  }>();
+
+  let synced = 0;
+  for (const ev of rows.results) {
+    const gid = await upsertGoogleCalendarEvent(c.env, {
+      title: ev.title,
+      description: ev.description,
+      venue: ev.venue,
+      startAt: ev.start_at,
+      endAt: ev.end_at,
+      googleEventId: ev.google_event_id,
+    });
+    if (gid && gid !== ev.google_event_id) {
+      await c.env.DB.prepare('UPDATE events SET google_event_id = ? WHERE id = ?').bind(gid, ev.id).run();
+    }
+    synced++;
+  }
+  return c.json({ data: { synced } });
 });
 
 eventRoutes.get('/events/:id', requireAuth, async (c) => {
@@ -159,12 +212,60 @@ eventRoutes.patch('/events/:id', requireTherapist, async (c) => {
     vals.push(nowIso(), id);
     await c.env.DB.prepare(`UPDATE events SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
   }
+
+  const updated = await c.env.DB.prepare(
+    'SELECT type, title, description, venue, start_at, end_at, status, google_event_id FROM events WHERE id = ?',
+  )
+    .bind(id)
+    .first<{
+      type: string;
+      title: string;
+      description: string | null;
+      venue: string | null;
+      start_at: string;
+      end_at: string;
+      status: string;
+      google_event_id: string | null;
+    }>();
+
+  if (updated && updated.type === 'group') {
+    try {
+      if (updated.status === 'cancelled') {
+        await deleteGoogleCalendarEvent(c.env, updated.google_event_id);
+      } else {
+        const gid = await upsertGoogleCalendarEvent(c.env, {
+          title: updated.title,
+          description: updated.description,
+          venue: updated.venue,
+          startAt: updated.start_at,
+          endAt: updated.end_at,
+          googleEventId: updated.google_event_id,
+        });
+        if (gid && gid !== updated.google_event_id) {
+          await c.env.DB.prepare('UPDATE events SET google_event_id = ? WHERE id = ?').bind(gid, id).run();
+        }
+      }
+    } catch {
+      // カレンダー同期失敗時もDB更新は維持
+    }
+  }
+
   return c.json({ data: { id } });
 });
 
 eventRoutes.delete('/events/:id', requireTherapist, async (c) => {
   const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT google_event_id FROM events WHERE id = ?')
+    .bind(id)
+    .first<{ google_event_id: string | null }>();
   await c.env.DB.prepare("UPDATE events SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(nowIso(), id).run();
+  if (existing?.google_event_id) {
+    try {
+      await deleteGoogleCalendarEvent(c.env, existing.google_event_id);
+    } catch {
+      // ignore
+    }
+  }
   return c.json({ data: { ok: true } });
 });
 

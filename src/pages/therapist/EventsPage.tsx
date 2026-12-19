@@ -31,6 +31,7 @@ export function EventsPage() {
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   // 追加・編集モーダル
   const [modalOpen, setModalOpen] = useState(false);
@@ -153,6 +154,33 @@ export function EventsPage() {
 
       {tab === 'calendar' ? (
         <GlassCard className="space-y-3 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold text-slate-700">
+              新規イベント追加・編集時に自動同期されます（API設定済みの場合）。
+            </p>
+            <Btn
+              variant="secondary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setErr(null);
+                setSyncMsg(null);
+                try {
+                  const res = await api.post<{ synced: number }>('/events/sync-calendar');
+                  setSyncMsg(`${res.synced} 件のイベントをGoogleカレンダーへ同期しました！`);
+                } catch (ex) {
+                  setErr(ex instanceof ApiClientError ? ex.message : '同期に失敗しました');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              既存イベントを一括同期
+            </Btn>
+          </div>
+          {syncMsg && (
+            <p className="rounded-xl bg-emerald-100 p-3 text-sm font-black text-emerald-950">{syncMsg}</p>
+          )}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <iframe
               title="いきいき体操Googleカレンダー"
@@ -161,9 +189,6 @@ export function EventsPage() {
               loading="lazy"
             />
           </div>
-          <p className="text-sm font-bold text-slate-700">
-            各イベントカードの「Googleカレンダーに追加」から、このカレンダーへ予定を登録できます。
-          </p>
         </GlassCard>
       ) : loading ? (
         <LoadingCard />
