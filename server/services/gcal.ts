@@ -143,3 +143,176 @@ export async function deleteGoogleCalendarEvent(env: Env, googleEventId: string 
     },
   );
 }
+
+const gcalListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string(),
+        status: z.string().optional(),
+        summary: z.string().optional(),
+        description: z.string().optional(),
+        location: z.string().optional(),
+        updated: z.string().optional(),
+        start: z
+          .object({
+            dateTime: z.string().optional(),
+            date: z.string().optional(),
+          })
+          .optional(),
+        end: z
+          .object({
+            dateTime: z.string().optional(),
+            date: z.string().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+function parseGoogleDateTime(
+  dt: { dateTime?: string | undefined; date?: string | undefined } | undefined,
+  fallbackHour: string,
+): string | null {
+  if (!dt) return null;
+  if (dt.dateTime) {
+    const d = new Date(dt.dateTime);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  if (dt.date) {
+    const d = new Date(`${dt.date}T${fallbackHour}:00+09:00`);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  return null;
+}
+
+/**
+ * GoogleカレンダーとアプリDBを双方向同期する。
+ * 1) Google側で追加・変更・削除された予定をDBへ反映
+ * 2) DB側で未同期(google_event_id IS NULL)の集団体操イベントをGoogle側へ登録
+ */
+export async function syncBidirectionalGoogleCalendar(
+  env: Env,
+  db: D1Database,
+  generateId: () => string,
+  generateToken: () => string,
+): Promise<{ pulled: number; pushed: number }> {
+  if (!isGoogleCalendarConfigured(env)) return { pulled: 0, pushed: 0 };
+  const calendarId = encodeURIComponent(env.GOOGLE_CALENDAR_ID ?? '');
+  const token = await getAccessToken(env);
+  const now = new Date();
+  const timeMin = new Date(now.getTime() - 180 * 86400_000).toISOString();
+  const timeMax = new Date(now.getTime() + 365 * 86400_000).toISOString();
+
+  const params = new URLSearchParams({
+    singleEvents: 'true',
+    showDeleted: 'true',
+    maxResults: '250',
+    timeMin,
+    timeMax,
+  });
+
+  const listRes = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events?${params.toString()}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!listRes.ok) {
+    throw new Error(`Google Calendar list failed: ${listRes.status}`);
+  }
+  const parsed = gcalListSchema.parse(await listRes.json());
+  const items = parsed.items ?? [];
+
+  let pulled = 0;
+  const nowIsoStr = now.toISOString();
+
+  for (const item of items) {
+    const existing = await db
+      .prepare('SELECT id, updated_at, status FROM events WHERE google_event_id = ?')
+      .bind(item.id)
+      .first<{ id: string; updated_at: string; status: string }>();
+
+    if (item.status === 'cancelled') {
+      if (existing && existing.status !== 'cancelled') {
+        await db
+          .prepare("UPDATE events SET status = 'cancelled', updated_at = ? WHERE id = ?")
+          .bind(item.updated ?? nowIsoStr, existing.id)
+          .run();
+        pulled++;
+      }
+      continue;
+    }
+
+    const startAt = parseGoogleDateTime(item.start, '10:00');
+    const endAt = parseGoogleDateTime(item.end, '11:30');
+    if (!startAt || !endAt) continue;
+
+    const title = item.summary?.trim() || '無題のイベント';
+    const description = item.description?.trim() || null;
+    const venue = item.location?.trim() || null;
+
+    if (!existing) {
+      const evStatus = endAt < nowIsoStr ? 'completed' : 'scheduled';
+      await db
+        .prepare(
+          `INSERT INTO events (id, therapist_id, type, title, description, venue, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
+           VALUES (?, 't1', 'group', ?, ?, ?, ?, ?, 20, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          generateId(),
+          title,
+          description,
+          venue,
+          startAt,
+          endAt,
+          evStatus,
+          generateToken(),
+          item.id,
+          item.updated ?? nowIsoStr,
+          item.updated ?? nowIsoStr,
+        )
+        .run();
+      pulled++;
+    } else if (item.updated && item.updated > existing.updated_at) {
+      await db
+        .prepare(
+          'UPDATE events SET title = ?, description = ?, venue = ?, start_at = ?, end_at = ?, updated_at = ? WHERE id = ?',
+        )
+        .bind(title, description, venue, startAt, endAt, item.updated, existing.id)
+        .run();
+      pulled++;
+    }
+  }
+
+  // アプリ側で未連携の集団体操イベントをGoogle側へ登録
+  const unsynced = await db
+    .prepare(
+      "SELECT id, title, description, venue, start_at, end_at FROM events WHERE type = 'group' AND status != 'cancelled' AND google_event_id IS NULL ORDER BY start_at ASC",
+    )
+    .all<{
+      id: string;
+      title: string;
+      description: string | null;
+      venue: string | null;
+      start_at: string;
+      end_at: string;
+    }>();
+
+  let pushed = 0;
+  for (const ev of unsynced.results) {
+    const gid = await upsertGoogleCalendarEvent(env, {
+      title: ev.title,
+      description: ev.description,
+      venue: ev.venue,
+      startAt: ev.start_at,
+      endAt: ev.end_at,
+      googleEventId: null,
+    });
+    if (gid) {
+      await db.prepare('UPDATE events SET google_event_id = ? WHERE id = ?').bind(gid, ev.id).run();
+      pushed++;
+    }
+  }
+
+  return { pulled, pushed };
+}

@@ -7,7 +7,12 @@ import type { BroadcastPreviewItem, EventDetail, EventSummary, Participant, Part
 import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
 import { loadPrescriptionDetail, mapExercise, type ExerciseRow } from '../lib/prescriptionHelper';
 import { ageFrom, fail, jstDate, nowIso, parseBody, parseJson, randomToken, uid } from '../lib/util';
-import { deleteGoogleCalendarEvent, isGoogleCalendarConfigured, upsertGoogleCalendarEvent } from '../services/gcal';
+import {
+  deleteGoogleCalendarEvent,
+  isGoogleCalendarConfigured,
+  syncBidirectionalGoogleCalendar,
+  upsertGoogleCalendarEvent,
+} from '../services/gcal';
 
 export const eventRoutes = new Hono<AppEnv>();
 
@@ -125,38 +130,17 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
   return c.json({ data: { id, googleEventId } }, 201);
 });
 
-eventRoutes.post('/events/sync-calendar', requireTherapist, async (c) => {
+eventRoutes.post('/events/sync-calendar', requireAuth, async (c) => {
   if (!isGoogleCalendarConfigured(c.env)) {
-    fail(400, 'gcal_not_configured', 'GoogleカレンダーAPIの環境変数が未設定です。手順書に従って設定してください。');
+    return c.json({ data: { pulled: 0, pushed: 0, configured: false } });
   }
-  const rows = await c.env.DB.prepare(
-    "SELECT id, title, description, venue, start_at, end_at, google_event_id FROM events WHERE type = 'group' AND status != 'cancelled' ORDER BY start_at ASC",
-  ).all<{
-    id: string;
-    title: string;
-    description: string | null;
-    venue: string | null;
-    start_at: string;
-    end_at: string;
-    google_event_id: string | null;
-  }>();
-
-  let synced = 0;
-  for (const ev of rows.results) {
-    const gid = await upsertGoogleCalendarEvent(c.env, {
-      title: ev.title,
-      description: ev.description,
-      venue: ev.venue,
-      startAt: ev.start_at,
-      endAt: ev.end_at,
-      googleEventId: ev.google_event_id,
-    });
-    if (gid && gid !== ev.google_event_id) {
-      await c.env.DB.prepare('UPDATE events SET google_event_id = ? WHERE id = ?').bind(gid, ev.id).run();
-    }
-    synced++;
-  }
-  return c.json({ data: { synced } });
+  const result = await syncBidirectionalGoogleCalendar(
+    c.env,
+    c.env.DB,
+    () => uid(),
+    () => randomToken(16),
+  );
+  return c.json({ data: { ...result, configured: true } });
 });
 
 eventRoutes.get('/events/:id', requireAuth, async (c) => {

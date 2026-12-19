@@ -1,0 +1,279 @@
+import { ChevronLeft, ChevronRight, MapPin, Users } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { EventSummary } from '../../shared/types';
+import { formatTimeJst } from '../lib/format';
+import { GlassCard } from './ui';
+
+function toJstYmd(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return '';
+  return new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+function addDaysYmd(ymd: string, diff: number): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + diff);
+  return d.toISOString().slice(0, 10);
+}
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+
+export function EventCalendarView({
+  events,
+  renderAction,
+  onSelectEvent,
+}: {
+  events: EventSummary[];
+  renderAction?: (ev: EventSummary) => ReactNode;
+  onSelectEvent?: (ev: EventSummary) => void;
+}) {
+  const todayYmd = useMemo(() => toJstYmd(new Date()), []);
+  const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
+  const [cursorYmd, setCursorYmd] = useState<string>(() => todayYmd);
+  const [selectedYmd, setSelectedYmd] = useState<string>(() => todayYmd);
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, EventSummary[]>();
+    for (const ev of events) {
+      if (ev.status === 'cancelled') continue;
+      const ymd = toJstYmd(ev.startAt);
+      if (!ymd) continue;
+      const list = map.get(ymd) ?? [];
+      list.push(ev);
+      map.set(ymd, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.startAt.localeCompare(b.startAt));
+    }
+    return map;
+  }, [events]);
+
+  const year = Number(cursorYmd.slice(0, 4));
+  const month = Number(cursorYmd.slice(5, 7));
+
+  const cells = useMemo(() => {
+    if (viewMode === 'week') {
+      const base = new Date(`${cursorYmd}T00:00:00Z`);
+      const dow = base.getUTCDay();
+      const sunday = addDaysYmd(cursorYmd, -dow);
+      return Array.from({ length: 7 }, (_, i) => {
+        const ymd = addDaysYmd(sunday, i);
+        return { ymd, inMonth: Number(ymd.slice(5, 7)) === month };
+      });
+    }
+
+    const firstYmd = `${year}-${String(month).padStart(2, '0')}-01`;
+    const firstDate = new Date(`${firstYmd}T00:00:00Z`);
+    const startDow = firstDate.getUTCDay();
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+
+    return Array.from({ length: totalCells }, (_, i) => {
+      const dayOffset = i - startDow;
+      const ymd = addDaysYmd(firstYmd, dayOffset);
+      return { ymd, inMonth: dayOffset >= 0 && dayOffset < daysInMonth };
+    });
+  }, [viewMode, cursorYmd, year, month]);
+
+  function movePeriod(dir: -1 | 1) {
+    if (viewMode === 'week') {
+      setCursorYmd(addDaysYmd(cursorYmd, dir * 7));
+      return;
+    }
+    const nextMonth = new Date(Date.UTC(year, month - 1 + dir, 1));
+    setCursorYmd(nextMonth.toISOString().slice(0, 10));
+  }
+
+  const selectedEvents = eventsByDay.get(selectedYmd) ?? [];
+
+  return (
+    <div className="space-y-4">
+      <GlassCard className="space-y-4 p-3 sm:p-5">
+        {/* カレンダーヘッダー */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-black text-slate-900 sm:text-2xl">
+              {year}年{month}月
+            </h2>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="前の期間"
+                onClick={() => movePeriod(-1)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCursorYmd(todayYmd);
+                  setSelectedYmd(todayYmd);
+                }}
+                className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
+              >
+                今月
+              </button>
+              <button
+                type="button"
+                aria-label="次の期間"
+                onClick={() => movePeriod(1)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="inline-flex rounded-full border border-slate-200 bg-slate-100/90 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode('month')}
+              className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+                viewMode === 'month'
+                  ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  : 'text-slate-700'
+              }`}
+            >
+              月間
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('week')}
+              className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+                viewMode === 'week'
+                  ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  : 'text-slate-700'
+              }`}
+            >
+              週間
+            </button>
+          </div>
+        </div>
+
+        {/* 曜日ヘッダー */}
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-black">
+          {WEEKDAYS.map((w, idx) => (
+            <div
+              key={w}
+              className={`py-1 ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-sky-600' : 'text-slate-600'}`}
+            >
+              {w}
+            </div>
+          ))}
+        </div>
+
+        {/* 日付グリッド */}
+        <div className="grid grid-cols-7 gap-1">
+          {cells.map(({ ymd, inMonth }) => {
+            const dayEvents = eventsByDay.get(ymd) ?? [];
+            const dayNum = Number(ymd.slice(8, 10));
+            const isSelected = ymd === selectedYmd;
+            const isToday = ymd === todayYmd;
+            const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+
+            return (
+              <button
+                key={ymd}
+                type="button"
+                onClick={() => setSelectedYmd(ymd)}
+                className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
+                  isSelected
+                    ? 'border-slate-900 bg-slate-900 text-white shadow-md'
+                    : isToday
+                      ? 'border-sky-400 bg-sky-50/70 text-slate-900'
+                      : inMonth
+                        ? 'border-slate-100 bg-white/85 text-slate-900 hover:border-slate-300'
+                        : 'border-transparent bg-white/30 text-slate-400'
+                }`}
+              >
+                <span
+                  className={`mb-1 text-center text-xs font-black sm:text-sm ${
+                    isSelected
+                      ? 'text-white'
+                      : !inMonth
+                        ? 'text-slate-400'
+                        : dow === 0
+                          ? 'text-rose-600'
+                          : dow === 6
+                            ? 'text-sky-600'
+                            : 'text-slate-900'
+                  }`}
+                >
+                  {dayNum}
+                </span>
+
+                <div className="flex flex-col gap-0.5 overflow-hidden">
+                  {dayEvents.slice(0, 3).map((ev) => {
+                    const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
+                    return (
+                      <span
+                        key={ev.id}
+                        className={`block truncate rounded-md px-1 py-0.5 text-[10px] font-extrabold leading-tight sm:text-[11px] ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : isMine
+                              ? 'bg-emerald-100 text-emerald-950'
+                              : ev.status === 'completed'
+                                ? 'bg-slate-100 text-slate-700'
+                                : 'bg-sky-100 text-sky-950'
+                        }`}
+                      >
+                        {ev.title}
+                      </span>
+                    );
+                  })}
+                  {dayEvents.length > 3 && (
+                    <span className={`text-center text-[10px] font-extrabold ${isSelected ? 'text-white/80' : 'text-slate-500'}`}>
+                      +{dayEvents.length - 3}件
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </GlassCard>
+
+      {/* 選択日のイベント詳細 */}
+      <GlassCard className="space-y-3">
+        <h3 className="text-lg font-black text-slate-900">
+          {Number(selectedYmd.slice(5, 7))}月{Number(selectedYmd.slice(8, 10))}日の予定
+        </h3>
+        {selectedEvents.length === 0 ? (
+          <p className="text-sm font-bold text-slate-600">この日のイベントはありません。</p>
+        ) : (
+          <ul className="space-y-3">
+            {selectedEvents.map((ev) => (
+              <li
+                key={ev.id}
+                onClick={() => onSelectEvent?.(ev)}
+                className={`rounded-2xl border border-slate-200 bg-white/95 p-4 space-y-2 ${
+                  onSelectEvent ? 'cursor-pointer hover:border-sky-600' : ''
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-sky-900">
+                    {formatTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
+                  </span>
+                  <span className="flex items-center gap-1 text-xs font-extrabold text-slate-700">
+                    <Users className="h-3.5 w-3.5" />
+                    {ev.reservedCount} / {ev.capacity} 名
+                  </span>
+                </div>
+                <p className="text-lg font-black text-slate-900">{ev.title}</p>
+                {ev.venue && (
+                  <p className="flex items-center gap-1 text-xs font-bold text-slate-700">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {ev.venue}
+                  </p>
+                )}
+                {renderAction && <div onClick={(e) => e.stopPropagation()}>{renderAction(ev)}</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </GlassCard>
+    </div>
+  );
+}
