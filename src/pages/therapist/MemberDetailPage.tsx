@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileText,
   Mic,
+  Pencil,
   Printer,
   QrCode,
   Sparkles,
@@ -29,7 +30,17 @@ export function MemberDetailPage() {
   const [filterKind, setFilterKind] = useState<string>('all');
   const [showInviteQr, setShowInviteQr] = useState(false);
   const [showIntakeForm, setShowIntakeForm] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
   const [addTagCode, setAddTagCode] = useState<RiskTagCode>('knee');
+
+  // プロフィール編集フォーム
+  const [editName, setEditName] = useState('');
+  const [editNameKana, setEditNameKana] = useState('');
+  const [editNickname, setEditNickname] = useState('');
+  const [editBirthDate, setEditBirthDate] = useState('');
+  const [editGender, setEditGender] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editNotes, setEditNotes] = useState('');
 
   // 問診フォーム
   const [symptoms, setSymptoms] = useState('');
@@ -122,6 +133,43 @@ export function MemberDetailPage() {
     await load();
   }
 
+  function openEditProfile() {
+    if (!member) return;
+    setEditName(member.name);
+    setEditNameKana(member.nameKana ?? '');
+    setEditNickname(member.nickname ?? '');
+    setEditBirthDate(member.birthDate ?? '');
+    setEditGender(member.gender ?? '');
+    setEditPhone(member.phone ?? '');
+    setEditNotes(member.notes ?? '');
+    setErr(null);
+    setShowEditProfile(true);
+  }
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (!id) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.patch(`/members/${id}`, {
+        name: editName.trim(),
+        nameKana: editNameKana.trim() || null,
+        nickname: editNickname.trim() || null,
+        birthDate: editBirthDate.trim() || null,
+        gender: editGender.trim() || null,
+        phone: editPhone.trim() || null,
+        notes: editNotes.trim() || null,
+      });
+      setShowEditProfile(false);
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '保存に失敗しました');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!member) return <LoadingCard />;
 
   const inviteUrl = member.inviteCode ? absUrl(`/q/i/${member.inviteCode}`) : '';
@@ -139,6 +187,10 @@ export function MemberDetailPage() {
         }
         action={
           <div className="flex flex-wrap gap-2">
+            <Btn variant="secondary" onClick={openEditProfile}>
+              <Pencil className="h-4 w-4" />
+              名前・基本情報編集
+            </Btn>
             <Btn variant="secondary" onClick={() => void reissueInvite()}>
               <QrCode className="h-4 w-4" />
               招待QR
@@ -476,6 +528,107 @@ export function MemberDetailPage() {
             {inviteUrl}
           </a>
         </div>
+      </Modal>
+
+      {/* 基本情報・名前編集モーダル */}
+      <Modal open={showEditProfile} title="基本情報・名前の編集" onClose={() => setShowEditProfile(false)}>
+        <form onSubmit={(e) => void saveProfile(e)} className="mt-4 space-y-3 text-left">
+          <div>
+            <label htmlFor="ed-name" className="mb-1 block text-xs font-extrabold text-slate-800">
+              お名前（必須）
+            </label>
+            <input
+              id="ed-name"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="例: 山田 花子"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-bold text-slate-900"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="ed-kana" className="mb-1 block text-xs font-extrabold text-slate-800">
+                ふりがな
+              </label>
+              <input
+                id="ed-kana"
+                value={editNameKana}
+                onChange={(e) => setEditNameKana(e.target.value)}
+                placeholder="ヤマダ ハナコ"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+              />
+            </div>
+            <div>
+              <label htmlFor="ed-nick" className="mb-1 block text-xs font-extrabold text-slate-800">
+                ニックネーム
+              </label>
+              <input
+                id="ed-nick"
+                value={editNickname}
+                onChange={(e) => setEditNickname(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="ed-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
+                生年月日
+              </label>
+              <input
+                id="ed-birth"
+                type="date"
+                value={editBirthDate}
+                onChange={(e) => setEditBirthDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+              />
+            </div>
+            <div>
+              <label htmlFor="ed-gender" className="mb-1 block text-xs font-extrabold text-slate-800">
+                性別
+              </label>
+              <select
+                id="ed-gender"
+                value={editGender}
+                onChange={(e) => setEditGender(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+              >
+                <option value="">未設定</option>
+                <option value="女性">女性</option>
+                <option value="男性">男性</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="ed-phone" className="mb-1 block text-xs font-extrabold text-slate-800">
+              電話番号
+            </label>
+            <input
+              id="ed-phone"
+              value={editPhone}
+              onChange={(e) => setEditPhone(e.target.value)}
+              placeholder="090-0000-0000"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+            />
+          </div>
+          <div>
+            <label htmlFor="ed-notes" className="mb-1 block text-xs font-extrabold text-slate-800">
+              メモ
+            </label>
+            <textarea
+              id="ed-notes"
+              rows={2}
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+            />
+          </div>
+          <Btn type="submit" disabled={busy} className="w-full">
+            {busy ? '保存中…' : '変更を保存する'}
+          </Btn>
+        </form>
       </Modal>
     </div>
   );

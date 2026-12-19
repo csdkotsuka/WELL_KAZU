@@ -85,6 +85,16 @@ export const memberInputSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 
+export const memberUpdateSchema = z.object({
+  name: z.string().trim().min(1, 'お名前を入力してください').max(40).optional(),
+  nameKana: z.string().trim().max(40).nullable().optional(),
+  nickname: z.string().trim().max(20).nullable().optional(),
+  birthDate: z.union([isoDate, z.literal(''), z.null()]).optional(),
+  gender: z.string().trim().max(10).nullable().optional(),
+  phone: z.string().trim().max(20).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
 export const intakeInputSchema = z.object({
   medicalHistory: z.array(z.string().max(40)).max(30),
   painAreas: z.array(z.object({ area: z.string().max(30), nrs: z.number().int().min(0).max(10) })).max(20),

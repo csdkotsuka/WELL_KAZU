@@ -10,10 +10,18 @@ export class ApiClientError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const noCacheHeaders: Record<string, string> = {
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
+  };
   const res = await fetch(`/api${path}`, {
     credentials: 'include',
+    cache: 'no-store',
     ...init,
-    ...(init?.body instanceof FormData ? {} : { headers: { 'Content-Type': 'application/json', ...init?.headers } }),
+    headers:
+      init?.body instanceof FormData
+        ? { ...noCacheHeaders, ...init.headers }
+        : { 'Content-Type': 'application/json', ...noCacheHeaders, ...init?.headers },
   });
 
   const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string; message?: string } } | null;

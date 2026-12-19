@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   Sparkles,
   User,
   UserCheck,
@@ -15,10 +16,17 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../lib/authContext';
+import { refreshPwaApp } from '../lib/pwa';
 
 export function TherapistLayout() {
   const { me, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
+  async function onRefreshApp() {
+    setUpdating(true);
+    await refreshPwaApp();
+  }
 
   const mainNav = [
     { to: '/t', label: '管理者', icon: LayoutDashboard, end: true },
@@ -87,6 +95,17 @@ export function TherapistLayout() {
             <span className="hidden text-sm font-bold text-slate-700 lg:inline">{me?.name}</span>
             <button
               type="button"
+              onClick={() => void onRefreshApp()}
+              disabled={updating}
+              aria-label="アプリを更新"
+              title="最新のアプリ・データに更新"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3 py-2 text-sm font-extrabold text-slate-800 hover:bg-white disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${updating ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{updating ? '更新中…' : '更新'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void logout()}
               aria-label="ログアウト"
               className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3.5 py-2 text-sm font-extrabold text-slate-800 hover:bg-white"
@@ -147,8 +166,17 @@ export function TherapistLayout() {
               </nav>
             </div>
 
-            <div className="space-y-3 border-t border-slate-200 pt-4">
+            <div className="space-y-2.5 border-t border-slate-200 pt-4">
               <p className="text-sm font-bold text-slate-700">ログイン中：{me?.name}</p>
+              <button
+                type="button"
+                onClick={() => void onRefreshApp()}
+                disabled={updating}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-base font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+                {updating ? '更新中…' : 'アプリを更新'}
+              </button>
               <button
                 type="button"
                 onClick={() => void logout()}
@@ -197,6 +225,12 @@ export function TherapistLayout() {
 export function MemberLayout() {
   const { me } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
+  async function onRefreshApp() {
+    setUpdating(true);
+    await refreshPwaApp();
+  }
 
   const tabs = [
     { to: '/m', label: '今日', icon: ClipboardList, end: true },
@@ -241,6 +275,17 @@ export function MemberLayout() {
               </div>
             </Link>
           </div>
+          <button
+            type="button"
+            onClick={() => void onRefreshApp()}
+            disabled={updating}
+            aria-label="アプリを更新"
+            title="最新の状態に更新"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3 py-2 text-sm font-extrabold text-slate-900 hover:bg-white disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${updating ? 'animate-spin' : ''}`} />
+            <span>{updating ? '更新中' : '更新'}</span>
+          </button>
         </div>
       </header>
 
@@ -254,40 +299,54 @@ export function MemberLayout() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-72 max-w-[85vw] flex-col bg-white/95 p-5 shadow-2xl backdrop-blur-xl"
+            className="flex h-full w-72 max-w-[85vw] flex-col justify-between bg-white/95 p-5 shadow-2xl backdrop-blur-xl"
           >
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-lg font-black text-slate-900">メニュー</span>
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <span className="text-lg font-black text-slate-900">メニュー</span>
+                <button
+                  type="button"
+                  aria-label="メニューを閉じる"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-900"
+                >
+                  <X className="h-6 w-6" />
+                </button>
+              </div>
+              <nav className="space-y-2">
+                {tabs.map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <NavLink
+                      key={t.to}
+                      to={t.to}
+                      end={t.end}
+                      onClick={() => setMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2.5 text-lg font-extrabold ${
+                          isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'
+                        }`
+                      }
+                    >
+                      <Icon className="h-5 w-5" />
+                      <span>{t.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="border-t border-slate-200 pt-4">
               <button
                 type="button"
-                aria-label="メニューを閉じる"
-                onClick={() => setMenuOpen(false)}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-900"
+                onClick={() => void onRefreshApp()}
+                disabled={updating}
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-lg font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
               >
-                <X className="h-6 w-6" />
+                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+                {updating ? '更新中…' : 'アプリを更新'}
               </button>
             </div>
-            <nav className="space-y-2">
-              {tabs.map((t) => {
-                const Icon = t.icon;
-                return (
-                  <NavLink
-                    key={t.to}
-                    to={t.to}
-                    end={t.end}
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2.5 text-lg font-extrabold ${
-                        isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'
-                      }`
-                    }
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span>{t.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
           </div>
         </div>
       )}

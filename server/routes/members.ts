@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { RISK_TAGS, type RiskTagCode } from '../../shared/constants';
-import { intakeInputSchema, memberInputSchema, riskTagManualSchema, riskTagReviewSchema } from '../../shared/schemas';
+import { intakeInputSchema, memberInputSchema, memberUpdateSchema, riskTagManualSchema, riskTagReviewSchema } from '../../shared/schemas';
 import type {
   Intake,
   KarteRecord,
@@ -258,20 +258,60 @@ memberRoutes.get('/members/:id', requireTherapist, async (c) => {
 
 memberRoutes.patch('/members/:id', requireTherapist, async (c) => {
   const id = c.req.param('id');
-  const body = await parseBody(c, memberInputSchema.partial());
-  if (body.name || body.nickname || body.birthDate) {
-    await c.env.DB.prepare(
-      'UPDATE users SET name = COALESCE(?, name), nickname = COALESCE(?, nickname), birth_date = COALESCE(?, birth_date), updated_at = ? WHERE id = ?',
-    )
-      .bind(body.name ?? null, body.nickname ?? null, body.birthDate ?? null, nowIso(), id)
+  const body = await parseBody(c, memberUpdateSchema);
+  const now = nowIso();
+
+  const userSets: string[] = [];
+  const userVals: unknown[] = [];
+  if (body.name !== undefined) {
+    userSets.push('name = ?');
+    userVals.push(body.name);
+  }
+  if (body.nameKana !== undefined) {
+    userSets.push('name_kana = ?');
+    userVals.push(body.nameKana || null);
+  }
+  if (body.nickname !== undefined) {
+    userSets.push('nickname = ?');
+    userVals.push(body.nickname || null);
+  }
+  if (body.birthDate !== undefined) {
+    userSets.push('birth_date = ?');
+    userVals.push(body.birthDate || null);
+  }
+  if (userSets.length > 0) {
+    userSets.push('updated_at = ?');
+    userVals.push(now, id);
+    await c.env.DB.prepare(`UPDATE users SET ${userSets.join(', ')} WHERE id = ? AND role = 'member'`)
+      .bind(...userVals)
       .run();
   }
+
   if (body.notes !== undefined || body.phone !== undefined || body.gender !== undefined) {
-    await c.env.DB.prepare(
-      'UPDATE member_profiles SET notes = COALESCE(?, notes), phone = COALESCE(?, phone), gender = COALESCE(?, gender) WHERE user_id = ?',
-    )
-      .bind(body.notes ?? null, body.phone ?? null, body.gender ?? null, id)
+    const user = c.get('user');
+    await c.env.DB.prepare('INSERT OR IGNORE INTO member_profiles (user_id, therapist_id) VALUES (?, ?)')
+      .bind(id, user.id)
       .run();
+    const profSets: string[] = [];
+    const profVals: unknown[] = [];
+    if (body.notes !== undefined) {
+      profSets.push('notes = ?');
+      profVals.push(body.notes || null);
+    }
+    if (body.phone !== undefined) {
+      profSets.push('phone = ?');
+      profVals.push(body.phone || null);
+    }
+    if (body.gender !== undefined) {
+      profSets.push('gender = ?');
+      profVals.push(body.gender || null);
+    }
+    if (profSets.length > 0) {
+      profVals.push(id);
+      await c.env.DB.prepare(`UPDATE member_profiles SET ${profSets.join(', ')} WHERE user_id = ?`)
+        .bind(...profVals)
+        .run();
+    }
   }
   return c.json({ data: { id } });
 });

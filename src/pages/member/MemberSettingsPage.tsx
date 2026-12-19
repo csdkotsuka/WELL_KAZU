@@ -1,16 +1,25 @@
-import { LogOut, User } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { LogOut, RefreshCw, User } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { FontScale, Me } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
+import { refreshPwaApp } from '../../lib/pwa';
 
 export function MemberSettingsPage() {
   const { me, setMe, logout } = useAuth();
   const [nickname, setNickname] = useState(me?.nickname ?? '');
   const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'large');
   const [saved, setSaved] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (me) {
+      setNickname(me.nickname ?? '');
+      setFontScale(me.fontScale);
+    }
+  }, [me]);
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
@@ -85,6 +94,20 @@ export function MemberSettingsPage() {
           {saved && <p className="text-center text-base font-black text-emerald-800">保存しました！</p>}
         </form>
       </GlassCard>
+
+      <Btn
+        variant="secondary"
+        senior
+        className="w-full"
+        disabled={updating}
+        onClick={() => {
+          setUpdating(true);
+          void refreshPwaApp();
+        }}
+      >
+        <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+        {updating ? '更新中…' : 'アプリを最新に更新する'}
+      </Btn>
 
       <Btn variant="secondary" senior className="w-full" onClick={() => void logout()}>
         <LogOut className="h-5 w-5" />

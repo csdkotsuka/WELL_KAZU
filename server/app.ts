@@ -14,6 +14,13 @@ import { wellnessRoutes } from './routes/wellness';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
+app.use('*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  c.header('Pragma', 'no-cache');
+  c.header('Expires', '0');
+});
+
 app.onError((err, c) => {
   if (err instanceof HTTPException) {
     return err.getResponse();

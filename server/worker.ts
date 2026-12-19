@@ -11,6 +11,18 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       return app.fetch(request, env, ctx);
     }
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    const contentType = res.headers.get('Content-Type') ?? '';
+    if (contentType.includes('text/html') || url.pathname === '/manifest.json') {
+      const headers = new Headers(res.headers);
+      headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      headers.set('Pragma', 'no-cache');
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers,
+      });
+    }
+    return res;
   },
 };
