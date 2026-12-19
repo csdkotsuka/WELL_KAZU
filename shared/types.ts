@@ -311,6 +311,7 @@ export interface PeriodicEvaluation {
   oneLegR: number | null;
   oneLegL: number | null;
   tug: number | null;
+  ringTest: 'Y' | 'N' | null;
   advice: string | null;
   nextGoal: string | null;
   createdAt: string;

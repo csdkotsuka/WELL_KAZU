@@ -1,10 +1,14 @@
-"""デモ用シードSQLを生成するスクリプト。
+"""シードSQLを生成するスクリプト。
 
-日付はSQLiteの式（date('now', ...)）で埋め込むため、いつ投入しても
-「今日のイベント」「直近の実施記録」として表示される。
+実開催セミナー「美尻・美姿勢 いきいき体操」の参加者・評価結果と
+マスタデータ（セラピスト・リスクタグ定義・エクササイズ）を生成する。
 実行: python3 seed/generate.py > seed/seed.sql
 """
 import json
+import sys
+
+REPLACE_MODE = "--replace" in sys.argv
+INS = "INSERT OR IGNORE" if REPLACE_MODE else "INSERT"
 
 PW = "pbkdf2$100000$E+GCd3XQKXGthczoei3n4Q==$2s0mBB4XSVn2ATrNQEFL0GpJEPgX9HQlSyhoeIBDT60="
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
@@ -20,18 +24,29 @@ def q(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def ago(days, hhmm="00:00"):
-    """JSTの n日前 hh:mm を UTC ISO 文字列にする SQL 式"""
-    h, m = map(int, hhmm.split(":"))
-    return (f"strftime('%Y-%m-%dT%H:%M:00.000Z', date('now','+9 hours','{-days:+d} days'),"
-            f" '+{h} hours', '+{m} minutes', '-9 hours')")
-
-
-def jst_date(days):
-    return f"date('now','+9 hours','{-days:+d} days')"
-
-
 out = ["-- 自動生成: python3 seed/generate.py > seed/seed.sql", "PRAGMA foreign_keys = ON;"]
+if REPLACE_MODE:
+    out.extend([
+        "-- 既存のダミーイベント・顧客関連データを削除（セラピスト・マスタは保持）",
+        "DELETE FROM event_chat_messages;",
+        "DELETE FROM cheers;",
+        "DELETE FROM feed_posts;",
+        "DELETE FROM exercise_logs;",
+        "DELETE FROM periodic_evaluations;",
+        "DELETE FROM daily_condition_logs;",
+        "DELETE FROM karte_records;",
+        "DELETE FROM posture_reports;",
+        "DELETE FROM posture_assessments;",
+        "DELETE FROM event_participants;",
+        "DELETE FROM events;",
+        "DELETE FROM prescription_items;",
+        "DELETE FROM prescriptions;",
+        "DELETE FROM member_risk_tags;",
+        "DELETE FROM intake_forms;",
+        "DELETE FROM member_devices;",
+        "DELETE FROM member_profiles;",
+        "DELETE FROM users WHERE role = 'member';",
+    ])
 
 # ---------- リスクタグ定義 ----------
 tags = [
@@ -43,49 +58,44 @@ tags = [
     ("osteoporosis", "骨粗鬆症注意", "🦴", "teal", ["強い前屈・ひねり", "衝撃の加わる動き（ジャンプ）"], ["背筋を伸ばす運動", "支えありのかかと上げ"]),
 ]
 for i, (code, label, icon, color, avoid, alt) in enumerate(tags):
-    out.append(f"INSERT INTO risk_tag_definitions VALUES ({q(code)},{q(label)},{q(icon)},{q(color)},{q(avoid)},{q(alt)},{i});")
+    out.append(f"{INS} INTO risk_tag_definitions VALUES ({q(code)},{q(label)},{q(icon)},{q(color)},{q(avoid)},{q(alt)},{i});")
 
-# ---------- ユーザー ----------
-out.append(f"INSERT INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
+# ---------- セラピスト ----------
+out.append(f"{INS} INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
            f"('t1','therapist','kazu&yu_wellkazu',{q(PW)},'小塚 和弘','コツカ カズヒロ','こつか先生','normal',{NOW},{NOW});")
 
+# ---------- 実参加者（「美尻・美姿勢 いきいき体操」24名） ----------
 members = [
-    # id, code, name, kana, nickname, birth, gender, invite
-    ("m1", "WL-0001", "山田 花子", "ヤマダ ハナコ", "はなこ", "1954-04-12", "女性", "inv-demo-0001"),
-    ("m2", "WL-0002", "佐藤 一郎", "サトウ イチロウ", "いっちゃん", "1948-09-03", "男性", "inv-demo-0002"),
-    ("m3", "WL-0003", "鈴木 和子", "スズキ カズコ", "かずこ", "1957-01-25", "女性", "inv-demo-0003"),
-    ("m4", "WL-0004", "高橋 正男", "タカハシ マサオ", "まさお", "1945-06-18", "男性", "inv-demo-0004"),
-    ("m5", "WL-0005", "田中 美代子", "タナカ ミヨコ", "みよちゃん", "1960-11-30", "女性", "inv-demo-0005"),
+    ("m1", "WL-0001", "西山", "inv-wl-0001"),
+    ("m2", "WL-0002", "ますみ", "inv-wl-0002"),
+    ("m3", "WL-0003", "米田", "inv-wl-0003"),
+    ("m4", "WL-0004", "たねこ", "inv-wl-0004"),
+    ("m5", "WL-0005", "升田", "inv-wl-0005"),
+    ("m6", "WL-0006", "藤本", "inv-wl-0006"),
+    ("m7", "WL-0007", "あまら", "inv-wl-0007"),
+    ("m8", "WL-0008", "好美", "inv-wl-0008"),
+    ("m9", "WL-0009", "東 和子", "inv-wl-0009"),
+    ("m10", "WL-0010", "大塚 枡子", "inv-wl-0010"),
+    ("m11", "WL-0011", "宏男", "inv-wl-0011"),
+    ("m12", "WL-0012", "東原", "inv-wl-0012"),
+    ("m13", "WL-0013", "上田", "inv-wl-0013"),
+    ("m14", "WL-0014", "朱美", "inv-wl-0014"),
+    ("m15", "WL-0015", "伊都子", "inv-wl-0015"),
+    ("m16", "WL-0016", "山口", "inv-wl-0016"),
+    ("m17", "WL-0017", "渡部", "inv-wl-0017"),
+    ("m18", "WL-0018", "増永", "inv-wl-0018"),
+    ("m19", "WL-0019", "恵", "inv-wl-0019"),
+    ("m20", "WL-0020", "黒田 辻子", "inv-wl-0020"),
+    ("m21", "WL-0021", "城戸 千登勢", "inv-wl-0021"),
+    ("m22", "WL-0022", "客井 恒子", "inv-wl-0022"),
+    ("m23", "WL-0023", "久重 房子", "inv-wl-0023"),
+    ("m24", "WL-0024", "二宮 洋子", "inv-wl-0024"),
 ]
-for mid, code, name, kana, nick, birth, gender, inv in members:
+for mid, code, name, inv in members:
     out.append(
         f"INSERT INTO users (id,role,member_code,invite_code,invite_expires_at,name,name_kana,nickname,birth_date,font_scale,created_at,updated_at) VALUES "
-        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},{q(kana)},{q(nick)},{q(birth)},'large',{ago(60)},{NOW});")
-    out.append(f"INSERT INTO member_profiles (user_id,therapist_id,gender,phone,notes) VALUES ({q(mid)},'t1',{q(gender)},'090-0000-000{mid[-1]}',NULL);")
-
-# ---------- 問診 ----------
-intakes = [
-    ("m1", ["変形性膝関節症"], [{"area": "右膝", "nrs": 5}], "階段の下りで右膝が痛む。正座ができない。", 128, 78, 0),
-    ("m2", ["腰部脊柱管狭窄症", "骨粗鬆症"], [{"area": "腰", "nrs": 4}], "長く歩くと腰から足がしびれる。背中が丸くなってきたと言われる。", 135, 82, 1),
-    ("m3", ["高血圧（服薬中）"], [], "朝起きるとき、立ちくらみがすることがある。", 162, 96, 0),
-    ("m4", ["脳梗塞（5年前・軽度）"], [{"area": "左膝", "nrs": 2}], "ふらつきがあり、昨年2回転倒した。", 140, 85, 2),
-    ("m5", [], [], "特に痛みはない。体力づくりのため参加。", 118, 72, 0),
-]
-for i, (mid, hist, pain, sym, sys, dia, fall) in enumerate(intakes):
-    out.append(f"INSERT INTO intake_forms VALUES ('in{i+1}',{q(mid)},{q(hist)},{q(pain)},{q(sym)},{sys},{dia},{fall},{ago(30)});")
-
-# ---------- リスクタグ付与 ----------
-mtags = [
-    ("m1", "knee", "ai", "問診で右膝痛（NRS5）、階段下降時痛あり", 0.92, "approved"),
-    ("m2", "lumbar_kyphosis", "ai", "脊柱管狭窄症の既往、側面姿勢で胸椎後弯の増強", 0.88, "approved"),
-    ("m2", "osteoporosis", "manual", "骨粗鬆症の既往", None, "approved"),
-    ("m3", "bp_dizziness", "ai", "収縮期血圧162mmHg、起立時のめまい", 0.9, "approved"),
-    ("m4", "balance", "ai", "過去1年で2回転倒、脳梗塞既往", 0.95, "approved"),
-    ("m4", "knee", "ai", "左膝痛（NRS2）の訴え", 0.55, "suggested"),
-]
-for i, (mid, code, src, reason, conf, st) in enumerate(mtags):
-    out.append(f"INSERT INTO member_risk_tags (id,member_id,tag_code,source,reason,confidence,status,created_at,reviewed_at) VALUES "
-               f"('rt{i+1}',{q(mid)},{q(code)},{q(src)},{q(reason)},{q(conf)},{q(st)},{ago(20)},{ago(19) if st != 'suggested' else 'NULL'});")
+        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},NULL,{q(name)},NULL,'large',{NOW},{NOW});")
+    out.append(f"INSERT INTO member_profiles (user_id,therapist_id,gender,phone,notes) VALUES ({q(mid)},'t1',NULL,NULL,NULL);")
 
 # ---------- エクササイズ ----------
 def yt(name):
@@ -106,82 +116,62 @@ exercises = [
 ]
 for e in sorted(exercises, key=lambda x: 0 if x[7] is None else 1):
     eid, name, desc, steps, caut, posture, contra, alt, reps, sets, hold = e
-    out.append(f"INSERT INTO exercises VALUES ({q(eid)},{q(name)},{q(desc)},{q(steps)},{q(caut)},NULL,{q(yt(name))},{q(posture)},{q(contra)},{q(alt)},{q(reps)},{q(sets)},{q(hold)});")
+    out.append(f"{INS} INTO exercises VALUES ({q(eid)},{q(name)},{q(desc)},{q(steps)},{q(caut)},NULL,{q(yt(name))},{q(posture)},{q(contra)},{q(alt)},{q(reps)},{q(sets)},{q(hold)});")
 
-# ---------- 処方 ----------
-ex_by_id = {e[0]: e for e in exercises}
-
-def add_prescription(pid, member, title, source, items, days_ago, event=None, status="active"):
-    out.append(f"INSERT INTO prescriptions VALUES ({q(pid)},{q(member)},'t1',{q(event)},{q(title)},NULL,{q(source)},{q(status)},{jst_date(days_ago)},NULL,{ago(days_ago, '12:00')});")
-    for i, ex in enumerate(items):
-        e = ex_by_id[ex]
-        out.append(f"INSERT INTO prescription_items VALUES ({q(pid + '_' + str(i))},{q(pid)},{q(ex)},{q(e[8])},{q(e[9])},{q(e[10])},'毎日',NULL,{i});")
-
-# ---------- イベント ----------
-out.append(f"INSERT INTO events VALUES ('e0','t1','group','いきいき健康体操教室（第1回）','椅子を使った転倒予防体操','松山市 みどり公民館 2F ホール',{ago(7,'10:00')},{ago(7,'11:30')},20,'completed','past-token-e0-xxxxxxxx',NULL,{ago(14)},{ago(7)});")
-out.append(f"INSERT INTO events VALUES ('e_p1','t1','personal','パーソナル評価（山田様）','膝の評価と自主トレ見直し','WellnessLink スタジオ',{ago(2,'14:00')},{ago(2,'15:00')},1,'completed','personal-token-p1-xxxxxx',NULL,{ago(5)},{ago(2)});")
-add_prescription("p_tpl", None, "本日の復習メニュー（第2回）", "template", ["ex1", "ex3", "ex7", "ex4", "ex6"], 1)
-out.append(f"INSERT INTO events VALUES ('e1','t1','group','いきいき健康体操教室（第2回）','椅子を使った転倒予防体操と姿勢チェック','松山市 みどり公民館 2F ホール',{ago(0,'10:00')},{ago(0,'11:30')},20,'scheduled','demo-checkin-token-0001','p_tpl',{ago(10)},{NOW});")
-out.append(f"INSERT INTO events VALUES ('e2','t1','group','いきいき健康体操教室（第3回）','バランス強化と自主トレ振り返り','松山市 みどり公民館 2F ホール',{ago(-7,'10:00')},{ago(-7,'11:30')},20,'scheduled','demo-checkin-token-0002',NULL,{ago(10)},{NOW});")
-
-for mid, *_ in members:
-    out.append(f"INSERT INTO event_participants VALUES ('e0',{q(mid)},'attended',{ago(10)},{ago(7,'09:50')},'qr');")
-for mid in ["m1", "m2", "m3", "m4", "m5"]:
-    attended = mid in ("m1", "m2", "m3")
-    out.append(f"INSERT INTO event_participants VALUES ('e1',{q(mid)},{q('attended' if attended else 'reserved')},{ago(6)},{ago(0,'09:45') if attended else 'NULL'},{q('qr' if attended else None)});")
-for mid in ["m1", "m3", "m5"]:
-    out.append(f"INSERT INTO event_participants VALUES ('e2',{q(mid)},'reserved',{ago(1)},NULL,NULL);")
-out.append(f"INSERT INTO event_participants VALUES ('e_p1','m1','attended',{ago(5)},{ago(2,'13:55')},'manual');")
-
-rx = {
-    "m1": ["ex1", "ex4", "ex6"],
-    "m2": ["ex8", "ex6", "ex10"],
-    "m3": ["ex1", "ex6", "ex8"],
-    "m4": ["ex1", "ex4", "ex8"],
-    "m5": ["ex2", "ex4", "ex6"],
-}
-for mid, items in rx.items():
-    add_prescription("p_" + mid, mid, "第1回の復習メニュー", "event_broadcast", items, 7, event="e0")
-
-# ---------- 実施記録・フィード・応援 ----------
-done_days = {"m1": [6, 5, 4, 3, 2, 1], "m2": [6, 4, 2, 1], "m3": [5, 4, 3, 2, 1], "m4": [3], "m5": [6, 5, 4, 3, 2, 1]}
-pains = {"m1": [5, 5, 4, 4, 3, 3], "m2": [4, 4, 5, 5], "m3": [1, 1, 0, 0, 0], "m4": [2], "m5": [0] * 6}
-nick = {m[0]: m[4] for m in members}
-log_i = 0
-for mid, days in done_days.items():
-    streak = 0
-    prev = None
-    for k, d in enumerate(sorted(days, reverse=True)):
-        streak = streak + 1 if prev is not None and prev - d == 1 else 1
-        prev = d
-        log_i += 1
-        lid = f"lg{log_i}"
-        item_ids = [f"p_{mid}_{i}" for i in range(len(rx[mid]))]
-        pain = pains[mid][k]
-        out.append(f"INSERT INTO exercise_logs VALUES ({q(lid)},{q(mid)},{q('p_' + mid)},{jst_date(d)},{q(item_ids)},1,{pain},NULL,{ago(d,'19:00')});")
-        first = ex_by_id[rx[mid][0]][1]
-        msg = f"「{first}」ほか{len(rx[mid])}種目の自主トレを完了しました"
-        out.append(f"INSERT INTO feed_posts VALUES ({q('fp' + str(log_i))},{q(mid)},{q(lid)},{q(msg)},{streak},{ago(d,'19:00')});")
-
-cheer_pairs = [("fp1", "m3", "clap"), ("fp1", "m5", "flower"), ("fp2", "m5", "clap"), ("fp6", "m2", "fire"), ("fp6", "m3", "clap"), ("fp6", "m5", "muscle"),
-               ("fp10", "m1", "clap"), ("fp12", "m1", "flower"), ("fp15", "m1", "clap"), ("fp15", "m2", "fire"), ("fp20", "m1", "muscle")]
-for i, (pid, frm, stamp) in enumerate(cheer_pairs):
-    out.append(f"INSERT INTO cheers VALUES ('ch{i+1}',{q(pid)},{q(frm)},{q(stamp)},NULL,{ago(1,'20:00')});")
-
-# ---------- カルテ ----------
-kartes = [
-    ("k1", "m1", "e_p1", 2,
-     "右膝の痛みは前回より少し楽。階段の下りでまだ痛む。NRSは3。膝の屈曲は右120度、左135度。大腿四頭筋のMMTは右4、左5。歩行時に右膝のわずかな内反あり。深いスクワットと正座は禁止。椅子での膝伸ばしを継続し、かかと上げを追加。",
-     {"s": "右膝痛は前回より軽減。階段降段時に疼痛残存（NRS 3）。", "o": "膝屈曲ROM 右120°/左135°。大腿四頭筋MMT 右4/左5。歩行時右膝軽度内反。", "a": "右変形性膝関節症。疼痛は改善傾向だが大腿四頭筋筋力低下が残存。", "p": "椅子での膝伸ばしを継続、支持ありのかかと上げを追加。深屈曲動作は回避。"},
-     [{"item": "膝屈曲ROM", "value": "120°", "side": "右"}, {"item": "膝屈曲ROM", "value": "135°", "side": "左"}, {"item": "大腿四頭筋MMT", "value": "4", "side": "右"}, {"item": "疼痛NRS", "value": "3", "side": None}],
-     [{"name": "スクワット（深め）", "exerciseId": "ex3", "reason": "膝深屈曲で疼痛増悪の恐れ"}, {"name": "正座", "exerciseId": None, "reason": "膝深屈曲"}]),
-    ("k2", "m2", "e0", 7,
-     "腰の痛みはNRS4。10分歩くと足がしびれる。円背が目立つ。前屈やひねりは避けたい。骨盤の前後傾と胸を開くストレッチを指導。",
-     {"s": "腰痛NRS4。10分程度の歩行で下肢しびれ出現。", "o": "胸椎後弯増強（円背）。体幹屈曲で症状誘発なし、伸展で軽度しびれ。", "a": "腰部脊柱管狭窄症＋円背。骨粗鬆症既往のため体幹の強い屈曲・回旋は回避。", "p": "座位での骨盤前後傾、胸を開くストレッチ、あご引き運動を処方。"},
-     [{"item": "疼痛NRS", "value": "4", "side": None}],
-     [{"name": "体幹ひねり運動", "exerciseId": "ex7", "reason": "骨粗鬆症・腰痛のため回旋負荷を回避"}, {"name": "立って前屈ストレッチ", "exerciseId": "ex9", "reason": "体幹屈曲負荷"}]),
+# ---------- イベント（美尻・美姿勢 いきいき体操 4回分） ----------
+events = [
+    ("e_20261119", "美尻・美姿勢 いきいき体操（11/19）", "運動機能チェック（開眼片足立ち・椅子立ち上がり）", "2026-11-19T01:00:00.000Z", "2026-11-19T02:30:00.000Z", "ikiiki-token-20261119"),
+    ("e_20261127", "美尻・美姿勢 いきいき体操（11/27）", "運動機能チェック（75〜79歳枠：開眼片足立ち・椅子立ち上がり・指輪っかテスト）", "2026-11-27T01:00:00.000Z", "2026-11-27T02:30:00.000Z", "ikiiki-token-20261127"),
+    ("e_20261128", "美尻・美姿勢 いきいき体操（11/28）", "運動機能チェック（開眼片足立ち・椅子立ち上がり・指輪っかテスト）", "2026-11-28T01:00:00.000Z", "2026-11-28T02:30:00.000Z", "ikiiki-token-20261128"),
+    ("e_20261216", "美尻・美姿勢 いきいき体操（12/16）", "運動機能チェック（開眼片足立ち・椅子立ち上がり・指輪っかテスト）", "2026-12-16T01:00:00.000Z", "2026-12-16T02:30:00.000Z", "ikiiki-token-20261216"),
 ]
-for kid, mid, ev, d, tr, soap, meas, contra in kartes:
-    out.append(f"INSERT INTO karte_records VALUES ({q(kid)},{q(mid)},'t1',{q(ev)},{q(tr)},NULL,{q(soap['s'])},{q(soap['o'])},{q(soap['a'])},{q(soap['p'])},{q(meas)},{q(contra)},1,{ago(d,'15:00')},{ago(d,'15:00')});")
+for eid, title, desc, start_at, end_at, token in events:
+    out.append(
+        f"INSERT INTO events VALUES ({q(eid)},'t1','group',{q(title)},{q(desc)},NULL,{q(start_at)},{q(end_at)},20,'completed',{q(token)},NULL,{q(start_at)},{q(end_at)});"
+    )
+
+# ---------- 参加記録 & 定期評価（体力測定） ----------
+evaluations = [
+    # 11/19 (木)
+    ("e_20261119", "2026-11-19", "m1", 4, 30, None),
+    ("e_20261119", "2026-11-19", "m2", 60, 18, None),
+    ("e_20261119", "2026-11-19", "m3", 2, 19, None),
+    ("e_20261119", "2026-11-19", "m4", None, 19, None),
+    ("e_20261119", "2026-11-19", "m5", 25, 20, None),
+    ("e_20261119", "2026-11-19", "m6", 40, 22, None),
+    # 11/27 (金)
+    ("e_20261127", "2026-11-27", "m7", 5, 18, "Y"),
+    ("e_20261127", "2026-11-27", "m8", 5, 17, "Y"),
+    ("e_20261127", "2026-11-27", "m9", 5, 20, "Y"),
+    ("e_20261127", "2026-11-27", "m10", 8, 15, "Y"),
+    ("e_20261127", "2026-11-27", "m11", 9, 18, "N"),
+    ("e_20261127", "2026-11-27", "m12", 15, 13, "Y"),
+    ("e_20261127", "2026-11-27", "m13", 60, 13, "N"),
+    # 11/28 (土)
+    ("e_20261128", "2026-11-28", "m14", 120, 29, "N"),
+    ("e_20261128", "2026-11-28", "m15", 40, 20, "Y"),
+    ("e_20261128", "2026-11-28", "m16", 120, 28, "Y"),
+    ("e_20261128", "2026-11-28", "m17", 6, 16, "N"),
+    ("e_20261128", "2026-11-28", "m18", 110, 25, "N"),
+    ("e_20261128", "2026-11-28", "m19", 118, 26, "N"),
+    # 12/16 (水)
+    ("e_20261216", "2026-12-16", "m20", 20, 20, "N"),
+    ("e_20261216", "2026-12-16", "m21", 4, 18, "Y"),
+    ("e_20261216", "2026-12-16", "m22", 1, 20, "N"),
+    ("e_20261216", "2026-12-16", "m23", 2, 0, "Y"),
+    ("e_20261216", "2026-12-16", "m9", 10, 30, "Y"),
+    ("e_20261216", "2026-12-16", "m24", 1.12, 32, "Y"),
+    ("e_20261216", "2026-12-16", "m10", 10, 14, "Y"),
+]
+
+for idx, (eid, eval_date, mid, one_leg, cs30, ring) in enumerate(evaluations, start=1):
+    ts = f"{eval_date}T01:00:00.000Z"
+    out.append(
+        f"INSERT INTO event_participants VALUES ({q(eid)},{q(mid)},'attended',{q(ts)},{q(ts)},'manual');"
+    )
+    out.append(
+        f"INSERT INTO periodic_evaluations (id,member_id,therapist_id,eval_date,cs30,grip_r,grip_l,one_leg_r,one_leg_l,tug,ring_test,advice,next_goal,created_at) VALUES "
+        f"({q('pe_' + str(idx))},{q(mid)},'t1',{q(eval_date)},{q(cs30)},NULL,NULL,{q(one_leg)},NULL,NULL,{q(ring)},NULL,NULL,{q(ts)});"
+    )
 
 print("\n".join(out))

@@ -30,6 +30,7 @@ interface PeriodicRow {
   one_leg_r: number | null;
   one_leg_l: number | null;
   tug: number | null;
+  ring_test: 'Y' | 'N' | null;
   advice: string | null;
   next_goal: string | null;
   created_at: string;
@@ -61,6 +62,7 @@ function mapEval(r: PeriodicRow): PeriodicEvaluation {
     oneLegR: r.one_leg_r,
     oneLegL: r.one_leg_l,
     tug: r.tug,
+    ringTest: r.ring_test,
     advice: r.advice,
     nextGoal: r.next_goal,
     createdAt: r.created_at,
@@ -138,7 +140,7 @@ wellnessRoutes.get('/members/:id/conditions', requireTherapist, async (c) => {
 wellnessRoutes.get('/members/:id/evaluations', requireTherapist, async (c) => {
   const memberId = c.req.param('id');
   const rows = await c.env.DB.prepare(
-    `SELECT id, member_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, advice, next_goal, created_at
+    `SELECT id, member_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, ring_test, advice, next_goal, created_at
      FROM periodic_evaluations
      WHERE member_id = ?
      ORDER BY eval_date DESC, created_at DESC
@@ -159,8 +161,8 @@ wellnessRoutes.post('/members/:id/evaluations', requireTherapist, async (c) => {
 
   await c.env.DB.prepare(
     `INSERT INTO periodic_evaluations
-      (id, member_id, therapist_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, advice, next_goal, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, member_id, therapist_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, ring_test, advice, next_goal, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -173,6 +175,7 @@ wellnessRoutes.post('/members/:id/evaluations', requireTherapist, async (c) => {
       body.oneLegR,
       body.oneLegL,
       body.tug,
+      body.ringTest ?? null,
       body.advice,
       body.nextGoal,
       now,
@@ -180,7 +183,7 @@ wellnessRoutes.post('/members/:id/evaluations', requireTherapist, async (c) => {
     .run();
 
   const saved = await c.env.DB.prepare(
-    `SELECT id, member_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, advice, next_goal, created_at
+    `SELECT id, member_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, ring_test, advice, next_goal, created_at
      FROM periodic_evaluations WHERE id = ?`,
   )
     .bind(id)

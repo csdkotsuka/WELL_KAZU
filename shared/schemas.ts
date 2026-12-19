@@ -248,6 +248,7 @@ export const periodicEvalInputSchema = z.object({
   oneLegR: z.number().min(0).max(300).nullable(),
   oneLegL: z.number().min(0).max(300).nullable(),
   tug: z.number().min(0).max(120).nullable(),
+  ringTest: z.enum(['Y', 'N']).nullable().optional().default(null),
   advice: z.string().max(1000).nullable(),
   nextGoal: z.string().max(500).nullable(),
 });

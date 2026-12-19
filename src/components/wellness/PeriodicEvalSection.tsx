@@ -25,6 +25,7 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
   const [oneLegR, setOneLegR] = useState('');
   const [oneLegL, setOneLegL] = useState('');
   const [tug, setTug] = useState('');
+  const [ringTest, setRingTest] = useState<'' | 'Y' | 'N'>('');
   const [advice, setAdvice] = useState('');
   const [nextGoal, setNextGoal] = useState('');
 
@@ -58,6 +59,7 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
         oneLegR: numOrNull(oneLegR),
         oneLegL: numOrNull(oneLegL),
         tug: numOrNull(tug),
+        ringTest: ringTest === '' ? null : ringTest,
         advice: advice.trim() || null,
         nextGoal: nextGoal.trim() || null,
       });
@@ -68,6 +70,7 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
       setOneLegR('');
       setOneLegL('');
       setTug('');
+      setRingTest('');
       setAdvice('');
       setNextGoal('');
       await load();
@@ -112,6 +115,7 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
                   <th className="py-2 pr-2">握力 右/左(kg)</th>
                   <th className="py-2 pr-2">片脚立位 右/左(秒)</th>
                   <th className="py-2 pr-2">TUG(秒)</th>
+                  <th className="py-2 pr-2">指輪っか</th>
                   <th className="py-2 pr-2">目標</th>
                   <th className="py-2" />
                 </tr>
@@ -128,6 +132,9 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
                       {ev.oneLegR ?? '-'} / {ev.oneLegL ?? '-'}
                     </td>
                     <td className="py-2.5 pr-2">{ev.tug ?? '-'}</td>
+                    <td className="py-2.5 pr-2 whitespace-nowrap">
+                      {ev.ringTest === 'Y' ? '○ つく' : ev.ringTest === 'N' ? '× つかない' : '-'}
+                    </td>
                     <td className="py-2.5 pr-2 text-xs text-slate-700">{ev.nextGoal ?? ev.advice ?? '-'}</td>
                     <td className="py-2.5 text-right">
                       <button
@@ -271,6 +278,25 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="pe-ring" className="mb-1 block text-xs font-extrabold text-slate-800">
+              指輪っかテスト（ふくらはぎ）
+            </label>
+            <select
+              id="pe-ring"
+              value={ringTest}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === '' || v === 'Y' || v === 'N') setRingTest(v);
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold"
+            >
+              <option value="">未測定</option>
+              <option value="Y">○ つく（Y：隙間あり・ちょうど）</option>
+              <option value="N">× つかない（N：囲めない・筋肉量良好）</option>
+            </select>
           </div>
 
           <div>
