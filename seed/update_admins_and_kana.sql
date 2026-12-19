@@ -8,7 +8,7 @@ SET login_id = 'kotsuka@creativesd.net',
     name_kana = 'オオツカ カズヒロ',
     nickname = 'かずひろ',
     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-WHERE id = 't1' AND role = 'therapist';
+WHERE role = 'therapist' AND (id = 't1' OR login_id IN ('kazu&yu_wellkazu', 'kotsuka@creativesd.net'));
 
 -- 管理者2: 内藤 裕子（masao0822yuko0616@gmail.com）を追加（既に存在する場合は更新）
 INSERT INTO users (id, role, login_id, password_hash, name, name_kana, nickname, font_scale, created_at, updated_at)
