@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { TodayChecklist } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
 import { DailyConditionCard } from '../../components/wellness/DailyConditionCard';
+import { CheckSheetCard } from '../../components/wellness/CheckSheetCard';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
 
@@ -87,6 +88,9 @@ export function MemberHomePage() {
           <span>{justDoneMsg}</span>
         </div>
       )}
+
+      {/* 美尻体操 30日チェック表 */}
+      <CheckSheetCard />
 
       {/* 次回イベント */}
       {data.nextEvent && (

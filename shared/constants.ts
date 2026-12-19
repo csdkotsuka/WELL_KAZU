@@ -151,3 +151,23 @@ export const POSE_GUIDE_META: Record<PoseGuideMode, { label: string; hint: strin
   back: { label: '背面', hint: '背骨と肩甲骨の左右差が分かるように立ってください' },
   squat: { label: 'スクワット', hint: '膝とつま先の向きが見える位置で撮影してください' },
 };
+
+// ---------- 美尻体操 30日チェック表 ----------
+export const CHECK_SHEET_ITEM_IDS = ['mermaid', 'tiptoe', 'airplane', 'twist'] as const;
+export type CheckSheetItemId = (typeof CHECK_SHEET_ITEM_IDS)[number];
+
+export const CHECK_SHEET_EXERCISES: readonly { id: CheckSheetItemId; num: number; label: string }[] = [
+  { id: 'mermaid', num: 1, label: 'マーメイド伸び' },
+  { id: 'tiptoe', num: 2, label: 'つま先3秒キープ' },
+  { id: 'airplane', num: 3, label: '飛行機ポーズ' },
+  { id: 'twist', num: 4, label: '踏み込みツイスト' },
+];
+
+export const CHECK_SHEET_MILESTONES: Record<number, string> = {
+  4: '3日坊主卒業！',
+  7: '1週間達成！',
+  14: '少し軽くなってくる！',
+  21: 'もう立派な習慣！',
+  25: 'あともう少し！',
+  30: '30日達成！おめでとう！',
+};

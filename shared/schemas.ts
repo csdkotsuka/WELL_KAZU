@@ -263,3 +263,13 @@ export const periodicEvalInputSchema = z.object({
   advice: z.string().max(1000).nullable(),
   nextGoal: z.string().max(500).nullable(),
 });
+
+// ---------- 美尻体操 30日チェック表 ----------
+export const checkSheetDayInputSchema = z.object({
+  checkedDate: isoDate.nullable().optional(),
+  items: z.array(z.enum(['mermaid', 'tiptoe', 'airplane', 'twist'])).max(4),
+});
+
+export const checkSheetGoalInputSchema = z.object({
+  goalText: z.string().max(200),
+});

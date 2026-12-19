@@ -321,3 +321,25 @@ export interface PeriodicEvaluation {
   nextGoal: string | null;
   createdAt: string;
 }
+
+export interface CheckSheetEntry {
+  dayNumber: number;
+  checkedDate: string | null;
+  items: ('mermaid' | 'tiptoe' | 'airplane' | 'twist')[];
+  updatedAt: string;
+}
+
+export interface CheckSheetData {
+  goalText: string;
+  entries: CheckSheetEntry[];
+}
+
+export interface MemberCheckSheetSummary {
+  memberId: string;
+  memberName: string;
+  memberCode: string | null;
+  goalText: string;
+  completedDays: number;
+  qualifiedDays: number;
+  entries: CheckSheetEntry[];
+}
