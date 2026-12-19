@@ -1,4 +1,16 @@
-import { AlertOctagon, ArrowLeft, Camera, CheckCircle2, QrCode, Send, ShieldAlert, UserCheck, UserPlus } from 'lucide-react';
+import {
+  AlertOctagon,
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardCheck,
+  Pencil,
+  Printer,
+  QrCode,
+  Send,
+  ShieldAlert,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -6,6 +18,7 @@ import { findRiskTag, PARTICIPANT_STATUS_LABEL } from '../../../shared/constants
 import type {
   BroadcastPreviewItem,
   EventDetail,
+  EventStatus,
   Exercise,
   MemberListItem,
   Participant,
@@ -16,6 +29,16 @@ import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBad
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateTimeJst } from '../../lib/format';
 
+function isoToJstParts(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: '2026-12-01', time: '10:00' };
+  const jst = new Date(d.getTime() + 9 * 3600_000);
+  return {
+    date: jst.toISOString().slice(0, 10),
+    time: jst.toISOString().slice(11, 16),
+  };
+}
+
 export function EventDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -24,12 +47,23 @@ export function EventDetailPage() {
   const [groups, setGroups] = useState<RiskGroup[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [allMembers, setAllMembers] = useState<MemberListItem[]>([]);
-  const [tab, setTab] = useState<'participants' | 'risk' | 'posture' | 'broadcast'>('participants');
+  const [tab, setTab] = useState<'participants' | 'progress' | 'risk' | 'broadcast' | 'edit'>('participants');
   const [showQr, setShowQr] = useState(false);
   const [addMemberId, setAddMemberId] = useState('');
   const [showNewMember, setShowNewMember] = useState(false);
   const [newName, setNewName] = useState('');
   const [newBirth, setNewBirth] = useState('1955-01-01');
+
+  // イベント情報編集
+  const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editStartTime, setEditStartTime] = useState('10:00');
+  const [editEndTime, setEditEndTime] = useState('11:30');
+  const [editVenue, setEditVenue] = useState('');
+  const [editCapacity, setEditCapacity] = useState(20);
+  const [editStatus, setEditStatus] = useState<EventStatus>('scheduled');
+  const [editDesc, setEditDesc] = useState('');
+  const [editSaved, setEditSaved] = useState(false);
 
   // 復習メニュー配信
   const [menuTitle, setMenuTitle] = useState('本日の復習メニュー');
@@ -55,6 +89,19 @@ export function EventDetailPage() {
       setGroups(grps);
       setExercises(exs);
       setAllMembers(mems);
+
+      // 編集フォームへ反映
+      const s = isoToJstParts(detail.startAt);
+      const e = isoToJstParts(detail.endAt);
+      setEditTitle(detail.title);
+      setEditDate(s.date);
+      setEditStartTime(s.time);
+      setEditEndTime(e.time);
+      setEditVenue(detail.venue ?? '');
+      setEditCapacity(detail.capacity);
+      setEditStatus(detail.status);
+      setEditDesc(detail.description ?? '');
+
       if (detail.reviewPrescription) {
         setMenuTitle(detail.reviewPrescription.title);
         setSelectedExIds(detail.reviewPrescription.items.map((i) => i.exercise.id));
@@ -67,6 +114,31 @@ export function EventDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function saveEventInfo(e: FormEvent) {
+    e.preventDefault();
+    if (!id) return;
+    setBusy(true);
+    setErr(null);
+    setEditSaved(false);
+    try {
+      await api.patch(`/events/${id}`, {
+        title: editTitle.trim(),
+        venue: editVenue.trim(),
+        description: editDesc.trim(),
+        startAt: `${editDate}T${editStartTime}:00+09:00`,
+        endAt: `${editDate}T${editEndTime}:00+09:00`,
+        capacity: Number(editCapacity) || 20,
+        status: editStatus,
+      });
+      setEditSaved(true);
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '更新に失敗しました');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleStatus(memberId: string, status: ParticipantStatus) {
     if (!id) return;
@@ -125,6 +197,7 @@ export function EventDetailPage() {
       const res = await api.post<{ deliveredCount: number }>(`/events/${id}/broadcast`);
       setBroadcastResult(`${res.deliveredCount} 名の出席者へ復習メニューを配信しました！`);
       setPreview(null);
+      await load();
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '配信に失敗しました');
     } finally {
@@ -155,6 +228,7 @@ export function EventDetailPage() {
   const checkinUrl = ev.checkinToken ? absUrl(`/q/e/${ev.checkinToken}`) : '';
   const participantIds = new Set(participants.map((p) => p.memberId));
   const addableMembers = allMembers.filter((m) => !participantIds.has(m.id));
+  const prescribedCount = participants.filter((p) => p.activePrescriptionId !== null).length;
 
   return (
     <div className="space-y-5">
@@ -180,22 +254,28 @@ export function EventDetailPage() {
 
       <ErrorBanner message={err} />
 
-      {/* タブ */}
+      {/* タブ切り替え（イベント内で編集・参加者・進捗確認が完結） */}
       <div className="flex flex-wrap gap-2">
         {(
           [
             ['participants', `参加者 (${participants.length})`],
+            ['progress', `チェックリスト進捗`],
             ['risk', 'リスク別グループ'],
-            ['posture', '姿勢Before/After'],
-            ['broadcast', '復習メニュー配信'],
+            ['broadcast', '復習メニュー・用紙'],
+            ['edit', 'イベント情報編集'],
           ] as const
         ).map(([k, label]) => (
           <button
             key={k}
             type="button"
-            onClick={() => setTab(k)}
+            onClick={() => {
+              setTab(k);
+              setEditSaved(false);
+            }}
             className={`min-h-12 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-              tab === k ? 'bg-slate-900 text-white' : 'bg-white/85 text-slate-900'
+              tab === k
+                ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                : 'bg-white/85 text-slate-900 hover:bg-white'
             }`}
           >
             {label}
@@ -241,7 +321,7 @@ export function EventDetailPage() {
               <li
                 key={p.memberId}
                 onClick={() => nav(`/t/members/${p.memberId}`)}
-                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-slate-900"
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-sky-600"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -256,6 +336,11 @@ export function EventDetailPage() {
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold text-slate-800">
                       {PARTICIPANT_STATUS_LABEL[p.status]}
                     </span>
+                    {p.checklistDoneDays7 > 0 && (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-900">
+                        自主トレ {p.checklistDoneDays7}日/週
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {p.tags.map((t) => (
@@ -282,7 +367,87 @@ export function EventDetailPage() {
         </GlassCard>
       )}
 
-      {/* タブ2: リスク・症状別グループ */}
+      {/* タブ2: 自主トレ チェックリスト進捗 */}
+      {tab === 'progress' && (
+        <GlassCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                <ClipboardCheck className="h-5 w-5 text-sky-700" />
+                参加者の自主トレ チェックリスト進捗（直近7日間）
+              </h2>
+              <p className="text-sm font-bold text-slate-700">
+                処方配布済み: {prescribedCount} / {participants.length} 名（紙印刷・アプリ両方に対応）
+              </p>
+            </div>
+            <Btn variant="secondary" onClick={() => setTab('broadcast')}>
+              復習メニューを配信・印刷する
+            </Btn>
+          </div>
+
+          {participants.length === 0 ? (
+            <p className="py-4 text-center text-sm font-bold text-slate-600">まだ参加者が登録されていません。</p>
+          ) : (
+            <ul className="space-y-3">
+              {participants.map((p) => {
+                const ratio = Math.min(100, Math.round((p.checklistDoneDays7 / 7) * 100));
+                return (
+                  <li key={p.memberId} className="rounded-2xl border border-slate-200 bg-white/95 p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link to={`/t/members/${p.memberId}`} className="text-lg font-black text-slate-900 underline">
+                          {p.name}
+                        </Link>
+                        {p.activePrescriptionTitle ? (
+                          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-extrabold text-sky-900">
+                            {p.activePrescriptionTitle}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold text-slate-600">
+                            自主トレ未処方
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {p.activePrescriptionId && (
+                          <Link
+                            to={`/print/prescriptions/${p.activePrescriptionId}`}
+                            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-900 hover:bg-slate-50"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            持ち帰り用紙(A4)
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-sm font-bold text-slate-800">
+                      <div className="flex-1 min-w-[160px]">
+                        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all"
+                            style={{ width: `${ratio}%` }}
+                          />
+                        </div>
+                      </div>
+                      <span className="whitespace-nowrap font-black text-slate-900">
+                        {p.checklistDoneDays7} / 7 日達成
+                      </span>
+                      <span className="text-xs text-slate-600">
+                        最終記録: {p.checklistLastDate ?? '未記録'}
+                        {p.checklistLatestPain !== null ? ` / 痛みNRS ${p.checklistLatestPain}` : ''}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </GlassCard>
+      )}
+
+      {/* タブ3: リスク・症状別グループ */}
       {tab === 'risk' && (
         <div className="space-y-4">
           <GlassCard className="bg-amber-50/90 border-amber-300">
@@ -362,32 +527,6 @@ export function EventDetailPage() {
         </div>
       )}
 
-      {/* タブ3: 姿勢 Before/After */}
-      {tab === 'posture' && (
-        <GlassCard className="space-y-4">
-          <h2 className="text-lg font-black text-slate-900">イベント前後の姿勢撮影（Before / After）</h2>
-          <p className="text-sm font-bold text-slate-700">
-            撮影したい参加者を選ぶと、このイベントに紐づけて Before / After の姿勢撮影と即時比較レポートを作成できます。
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {participants.map((p) => (
-              <li key={p.memberId} className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white/90 p-3.5">
-                <div>
-                  <p className="text-base font-black text-slate-900">{p.name}</p>
-                  <p className="text-xs font-bold text-slate-600">{PARTICIPANT_STATUS_LABEL[p.status]}</p>
-                </div>
-                <Link to={`/t/members/${p.memberId}/posture/new?eventId=${ev.id}`}>
-                  <Btn variant="secondary">
-                    <Camera className="h-4 w-4" />
-                    撮影・比較
-                  </Btn>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </GlassCard>
-      )}
-
       {/* タブ4: 復習メニュー一括配信 */}
       {tab === 'broadcast' && (
         <GlassCard className="space-y-4">
@@ -413,7 +552,7 @@ export function EventDetailPage() {
                   <label
                     key={ex.id}
                     className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border p-3 ${
-                      checked ? 'border-slate-900 bg-white' : 'border-slate-200 bg-white/60'
+                      checked ? 'border-sky-600 bg-sky-50/40' : 'border-slate-200 bg-white/60'
                     }`}
                   >
                     <input
@@ -424,7 +563,7 @@ export function EventDetailPage() {
                           prev.includes(ex.id) ? prev.filter((x) => x !== ex.id) : [...prev, ex.id],
                         )
                       }
-                      className="mt-1 h-5 w-5 accent-slate-900"
+                      className="mt-1 h-5 w-5 accent-sky-600"
                     />
                     <div>
                       <p className="text-sm font-black text-slate-900">{ex.name}</p>
@@ -482,7 +621,141 @@ export function EventDetailPage() {
         </GlassCard>
       )}
 
-      {/* 受付キオスクQRモーダル（T-05） */}
+      {/* タブ5: イベント情報編集（イベント詳細内で完結） */}
+      {tab === 'edit' && (
+        <GlassCard>
+          <form onSubmit={(e) => void saveEventInfo(e)} className="space-y-4">
+            <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <Pencil className="h-5 w-5 text-sky-700" />
+              イベント情報の編集
+            </h2>
+
+            <div>
+              <label htmlFor="ed-ev-title" className="mb-1 block text-sm font-extrabold text-slate-800">
+                イベント名（必須）
+              </label>
+              <input
+                id="ed-ev-title"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
+                <label htmlFor="ed-ev-date" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  開催日
+                </label>
+                <input
+                  id="ed-ev-date"
+                  type="date"
+                  required
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="ed-ev-start" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  開始
+                </label>
+                <input
+                  id="ed-ev-start"
+                  type="time"
+                  required
+                  value={editStartTime}
+                  onChange={(e) => setEditStartTime(e.target.value)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="ed-ev-end" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  終了
+                </label>
+                <input
+                  id="ed-ev-end"
+                  type="time"
+                  required
+                  value={editEndTime}
+                  onChange={(e) => setEditEndTime(e.target.value)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="min-w-0">
+                <label htmlFor="ed-ev-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  会場
+                </label>
+                <input
+                  id="ed-ev-venue"
+                  value={editVenue}
+                  onChange={(e) => setEditVenue(e.target.value)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="ed-ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  定員
+                </label>
+                <input
+                  id="ed-ev-cap"
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={editCapacity}
+                  onChange={(e) => setEditCapacity(Number(e.target.value))}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="ed-ev-status" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  状態
+                </label>
+                <select
+                  id="ed-ev-status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as EventStatus)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                >
+                  <option value="scheduled">予定</option>
+                  <option value="ongoing">実施中</option>
+                  <option value="completed">完了</option>
+                  <option value="cancelled">中止</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ed-ev-desc" className="mb-1 block text-xs font-extrabold text-slate-800">
+                内容メモ
+              </label>
+              <textarea
+                id="ed-ev-desc"
+                rows={3}
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+              />
+            </div>
+
+            <Btn type="submit" disabled={busy} className="w-full">
+              {busy ? '保存中…' : 'イベント情報を保存する'}
+            </Btn>
+
+            {editSaved && (
+              <p className="rounded-2xl bg-emerald-100 p-3 text-center text-sm font-black text-emerald-950">
+                イベント情報を保存しました！
+              </p>
+            )}
+          </form>
+        </GlassCard>
+      )}
+
+      {/* 受付キオスクQRモーダル */}
       <Modal open={showQr} title="会場受付用 QRコード" onClose={() => setShowQr(false)}>
         <p className="mt-2 text-sm font-bold text-slate-700">{ev.title}</p>
         <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-5">

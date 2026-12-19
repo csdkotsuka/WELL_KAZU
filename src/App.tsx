@@ -22,6 +22,7 @@ import { PersonalPage } from './pages/therapist/PersonalPage';
 import { PostureCapturePage } from './pages/therapist/PostureCapturePage';
 import { PostureReportPage } from './pages/therapist/PostureReportPage';
 import { PrescriptionNewPage } from './pages/therapist/PrescriptionNewPage';
+import { TherapistSettingsPage } from './pages/therapist/SettingsPage';
 import { VoiceKartePage } from './pages/therapist/VoiceKartePage';
 
 function RootRedirect() {
@@ -69,6 +70,7 @@ export function App() {
             <Route path="members/:id/prescriptions/new" element={<PrescriptionNewPage />} />
             <Route path="posture-reports/:id" element={<PostureReportPage />} />
             <Route path="exercises" element={<ExercisesPage />} />
+            <Route path="settings" element={<TherapistSettingsPage />} />
           </Route>
 
           {/* 参加者画面 */}

@@ -90,7 +90,9 @@ passkeyRoutes.delete('/auth/passkeys/:id', requireTherapist, async (c) => {
 
 passkeyRoutes.post('/auth/passkey/register/options', requireTherapist, async (c) => {
   const user = c.get('user');
-  const me = await getMe(c.env.DB, user.id);
+  const uRow = await c.env.DB.prepare('SELECT login_id, name FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<{ login_id: string | null; name: string }>();
   const challengeId = uid();
   const challenge = randomToken(32);
   const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
@@ -111,8 +113,8 @@ passkeyRoutes.post('/auth/passkey/register/options', requireTherapist, async (c)
         rp: { name: 'WELL_KAZU', id: getRpId(c.req.url) },
         user: {
           id: bytesToB64url(new TextEncoder().encode(user.id)),
-          name: 'kazu&yu_wellkazu',
-          displayName: me?.name ?? '管理者',
+          name: uRow?.login_id ?? uRow?.name ?? 'therapist',
+          displayName: uRow?.name ?? '管理者',
         },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
         authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },

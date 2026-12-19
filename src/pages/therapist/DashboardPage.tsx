@@ -1,33 +1,18 @@
-import { AlertTriangle, Calendar, CheckCircle2, Fingerprint, Plus, Sparkles, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Calendar, Plus, Sparkles, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
-import { formatDateJst, formatDateTimeJst } from '../../lib/format';
-import { isPasskeySupported, registerPasskey } from '../../lib/passkey';
-
-interface PasskeyItem {
-  id: string;
-  label: string | null;
-  created_at: string;
-}
+import { formatDateTimeJst } from '../../lib/format';
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
-  const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
-  const [pkMsg, setPkMsg] = useState<string | null>(null);
-  const [busyPk, setBusyPk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [d, pks] = await Promise.all([
-        api.get<DashboardData>('/dashboard'),
-        api.get<PasskeyItem[]>('/auth/passkeys'),
-      ]);
-      setData(d);
-      setPasskeys(pks);
+      setData(await api.get<DashboardData>('/dashboard'));
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     }
@@ -36,26 +21,6 @@ export function DashboardPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function onAddPasskey() {
-    setErr(null);
-    setPkMsg(null);
-    setBusyPk(true);
-    try {
-      await registerPasskey();
-      setPkMsg('この端末の Passkey を登録しました。次回から生体認証でログインできます。');
-      await load();
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Passkey 登録に失敗しました');
-    } finally {
-      setBusyPk(false);
-    }
-  }
-
-  async function onDeletePasskey(id: string) {
-    await api.del(`/auth/passkeys/${encodeURIComponent(id)}`);
-    await load();
-  }
 
   if (err && !data) return <ErrorBanner message={err} />;
   if (!data) return <LoadingCard />;
@@ -172,54 +137,6 @@ export function DashboardPage() {
           </div>
         </GlassCard>
       </div>
-
-      {/* 管理者 Passkey 管理 */}
-      <GlassCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-              <Fingerprint className="h-5 w-5 text-slate-900" />
-              管理者 Passkey（生体認証ログイン）
-            </h2>
-            <p className="text-sm font-bold text-slate-700">
-              2人の管理者それぞれのスマホ・PCで登録すると、次回からパスワードなしで入れます。
-            </p>
-          </div>
-          {isPasskeySupported() && (
-            <Btn disabled={busyPk} onClick={() => void onAddPasskey()}>
-              <Fingerprint className="h-4 w-4" />
-              {busyPk ? '登録中…' : 'この端末を Passkey 登録'}
-            </Btn>
-          )}
-        </div>
-
-        {pkMsg && (
-          <p className="flex items-center gap-1.5 rounded-2xl bg-emerald-100 p-3 text-sm font-black text-emerald-950">
-            <CheckCircle2 className="h-4 w-4" />
-            {pkMsg}
-          </p>
-        )}
-
-        {passkeys.length > 0 && (
-          <ul className="space-y-2">
-            {passkeys.map((pk) => (
-              <li key={pk.id} className="flex items-center justify-between rounded-2xl bg-white/90 px-4 py-2.5 text-sm font-bold">
-                <span>
-                  {pk.label ?? 'Passkey'}（登録: {formatDateJst(pk.created_at)}）
-                </span>
-                <button
-                  type="button"
-                  aria-label="Passkeyを削除"
-                  onClick={() => void onDeletePasskey(pk.id)}
-                  className="rounded-xl p-2 text-rose-700 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
     </div>
   );
 }

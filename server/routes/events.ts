@@ -207,17 +207,66 @@ async function loadParticipants(db: D1Database, eventId: string): Promise<Partic
     tagMap.set(t.member_id, arr);
   }
 
-  return rows.results.map((r) => ({
-    memberId: r.member_id,
-    name: r.name,
-    nickname: r.nickname,
-    memberCode: r.member_code,
-    age: ageFrom(r.birth_date),
-    status: r.status,
-    checkedInAt: r.checked_in_at,
-    checkinMethod: r.checkin_method,
-    tags: tagMap.get(r.member_id) ?? [],
-  }));
+  const rxRows = await db
+    .prepare(
+      `SELECT p.member_id, p.id, p.title
+       FROM prescriptions p
+       JOIN event_participants ep ON ep.member_id = p.member_id
+       WHERE ep.event_id = ? AND p.status = 'active'
+       ORDER BY p.created_at DESC`,
+    )
+    .bind(eventId)
+    .all<{ member_id: string; id: string; title: string }>();
+  const rxMap = new Map<string, { id: string; title: string }>();
+  for (const rx of rxRows.results) {
+    if (!rxMap.has(rx.member_id)) {
+      rxMap.set(rx.member_id, { id: rx.id, title: rx.title });
+    }
+  }
+
+  const sinceDate = jstDate(new Date(Date.now() - 6 * 86400_000));
+  const logRows = await db
+    .prepare(
+      `SELECT el.member_id, el.log_date, el.pain_nrs
+       FROM exercise_logs el
+       JOIN event_participants ep ON ep.member_id = el.member_id
+       WHERE ep.event_id = ? AND el.is_completed = 1 AND el.log_date >= ?
+       ORDER BY el.log_date DESC`,
+    )
+    .bind(eventId, sinceDate)
+    .all<{ member_id: string; log_date: string; pain_nrs: number | null }>();
+
+  const logMap = new Map<string, { dates: Set<string>; lastDate: string | null; latestPain: number | null }>();
+  for (const l of logRows.results) {
+    const cur = logMap.get(l.member_id) ?? { dates: new Set<string>(), lastDate: null, latestPain: null };
+    cur.dates.add(l.log_date);
+    if (!cur.lastDate) {
+      cur.lastDate = l.log_date;
+      cur.latestPain = l.pain_nrs;
+    }
+    logMap.set(l.member_id, cur);
+  }
+
+  return rows.results.map((r) => {
+    const rx = rxMap.get(r.member_id);
+    const lg = logMap.get(r.member_id);
+    return {
+      memberId: r.member_id,
+      name: r.name,
+      nickname: r.nickname,
+      memberCode: r.member_code,
+      age: ageFrom(r.birth_date),
+      status: r.status,
+      checkedInAt: r.checked_in_at,
+      checkinMethod: r.checkin_method,
+      tags: tagMap.get(r.member_id) ?? [],
+      activePrescriptionId: rx?.id ?? null,
+      activePrescriptionTitle: rx?.title ?? null,
+      checklistDoneDays7: lg?.dates.size ?? 0,
+      checklistLastDate: lg?.lastDate ?? null,
+      checklistLatestPain: lg?.latestPain ?? null,
+    };
+  });
 }
 
 eventRoutes.get('/events/:id/participants', requireTherapist, async (c) => {

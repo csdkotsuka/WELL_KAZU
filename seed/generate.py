@@ -11,6 +11,7 @@ REPLACE_MODE = "--replace" in sys.argv
 INS = "INSERT OR IGNORE" if REPLACE_MODE else "INSERT"
 
 PW = "pbkdf2$100000$E+GCd3XQKXGthczoei3n4Q==$2s0mBB4XSVn2ATrNQEFL0GpJEPgX9HQlSyhoeIBDT60="
+PW_YUKO = "pbkdf2$100000$KOTzuWg+xVkGrQCC0XMztg==$Y7s8Adgp4uSFDPTSz0kGZkuZ2xaFOVTGe4mL6cFoBT8="
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
 
@@ -60,41 +61,47 @@ tags = [
 for i, (code, label, icon, color, avoid, alt) in enumerate(tags):
     out.append(f"{INS} INTO risk_tag_definitions VALUES ({q(code)},{q(label)},{q(icon)},{q(color)},{q(avoid)},{q(alt)},{i});")
 
-# ---------- セラピスト ----------
-out.append(f"{INS} INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
-           f"('t1','therapist','kazu&yu_wellkazu',{q(PW)},'小塚 和弘','コツカ カズヒロ','こつか先生','normal',{NOW},{NOW});")
+# ---------- セラピスト（大塚 和宏・内藤 裕子） ----------
+out.append(
+    f"{INS} INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
+    f"('t1','therapist','kotsuka@creativesd.net',{q(PW)},'大塚 和宏','オオツカ カズヒロ','かずひろ','normal',{NOW},{NOW});"
+)
+out.append(
+    f"{INS} INTO users (id,role,login_id,password_hash,name,name_kana,nickname,font_scale,created_at,updated_at) VALUES "
+    f"('t2','therapist','masao0822yuko0616@gmail.com',{q(PW_YUKO)},'内藤 裕子','ナイトウ ユウコ','ゆうこ','normal',{NOW},{NOW});"
+)
 
 # ---------- 実参加者（「美尻・美姿勢 いきいき体操」24名） ----------
 members = [
-    ("m1", "WL-0001", "西山", "inv-wl-0001"),
-    ("m2", "WL-0002", "ますみ", "inv-wl-0002"),
-    ("m3", "WL-0003", "米田", "inv-wl-0003"),
-    ("m4", "WL-0004", "たねこ", "inv-wl-0004"),
-    ("m5", "WL-0005", "升田", "inv-wl-0005"),
-    ("m6", "WL-0006", "藤本", "inv-wl-0006"),
-    ("m7", "WL-0007", "あまら", "inv-wl-0007"),
-    ("m8", "WL-0008", "好美", "inv-wl-0008"),
-    ("m9", "WL-0009", "東 和子", "inv-wl-0009"),
-    ("m10", "WL-0010", "大塚 枡子", "inv-wl-0010"),
-    ("m11", "WL-0011", "宏男", "inv-wl-0011"),
-    ("m12", "WL-0012", "東原", "inv-wl-0012"),
-    ("m13", "WL-0013", "上田", "inv-wl-0013"),
-    ("m14", "WL-0014", "朱美", "inv-wl-0014"),
-    ("m15", "WL-0015", "伊都子", "inv-wl-0015"),
-    ("m16", "WL-0016", "山口", "inv-wl-0016"),
-    ("m17", "WL-0017", "渡部", "inv-wl-0017"),
-    ("m18", "WL-0018", "増永", "inv-wl-0018"),
-    ("m19", "WL-0019", "恵", "inv-wl-0019"),
-    ("m20", "WL-0020", "黒田 辻子", "inv-wl-0020"),
-    ("m21", "WL-0021", "城戸 千登勢", "inv-wl-0021"),
-    ("m22", "WL-0022", "客井 恒子", "inv-wl-0022"),
-    ("m23", "WL-0023", "久重 房子", "inv-wl-0023"),
-    ("m24", "WL-0024", "二宮 洋子", "inv-wl-0024"),
+    ("m1", "WL-0001", "西山", "ニシヤマ", "inv-wl-0001"),
+    ("m2", "WL-0002", "ますみ", "マスミ", "inv-wl-0002"),
+    ("m3", "WL-0003", "米田", "ヨネダ", "inv-wl-0003"),
+    ("m4", "WL-0004", "たねこ", "タネコ", "inv-wl-0004"),
+    ("m5", "WL-0005", "升田", "マスダ", "inv-wl-0005"),
+    ("m6", "WL-0006", "藤本", "フジモト", "inv-wl-0006"),
+    ("m7", "WL-0007", "あまら", "アマラ", "inv-wl-0007"),
+    ("m8", "WL-0008", "好美", "ヨシミ", "inv-wl-0008"),
+    ("m9", "WL-0009", "東 和子", "ヒガシ カズコ", "inv-wl-0009"),
+    ("m10", "WL-0010", "大塚 枡子", "オオツカ マスコ", "inv-wl-0010"),
+    ("m11", "WL-0011", "宏男", "ヒロオ", "inv-wl-0011"),
+    ("m12", "WL-0012", "東原", "ヒガシハラ", "inv-wl-0012"),
+    ("m13", "WL-0013", "上田", "ウエダ", "inv-wl-0013"),
+    ("m14", "WL-0014", "朱美", "アケミ", "inv-wl-0014"),
+    ("m15", "WL-0015", "伊都子", "イツコ", "inv-wl-0015"),
+    ("m16", "WL-0016", "山口", "ヤマグチ", "inv-wl-0016"),
+    ("m17", "WL-0017", "渡部", "ワタナベ", "inv-wl-0017"),
+    ("m18", "WL-0018", "増永", "マスナガ", "inv-wl-0018"),
+    ("m19", "WL-0019", "恵", None, "inv-wl-0019"),
+    ("m20", "WL-0020", "黒田 辻子", "クロダ ツジコ", "inv-wl-0020"),
+    ("m21", "WL-0021", "城戸 千登勢", "キド チトセ", "inv-wl-0021"),
+    ("m22", "WL-0022", "客井 恒子", None, "inv-wl-0022"),
+    ("m23", "WL-0023", "久重 房子", "ヒサシゲ フサコ", "inv-wl-0023"),
+    ("m24", "WL-0024", "二宮 洋子", "ニノミヤ ヨウコ", "inv-wl-0024"),
 ]
-for mid, code, name, inv in members:
+for mid, code, name, kana, inv in members:
     out.append(
         f"INSERT INTO users (id,role,member_code,invite_code,invite_expires_at,name,name_kana,nickname,birth_date,font_scale,created_at,updated_at) VALUES "
-        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},NULL,{q(name)},NULL,'large',{NOW},{NOW});")
+        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},{q(kana)},{q(name)},NULL,'large',{NOW},{NOW});")
     out.append(f"INSERT INTO member_profiles (user_id,therapist_id,gender,phone,notes) VALUES ({q(mid)},'t1',NULL,NULL,NULL);")
 
 # ---------- エクササイズ ----------

@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  Settings,
   Sparkles,
   User,
   UserCheck,
@@ -75,40 +76,8 @@ export function TherapistLayout() {
             </Link>
           </div>
 
-          <nav aria-label="メインメニュー" className="hidden items-center gap-1.5 md:flex">
-            {mainNav.map((it) => {
-              const Icon = it.icon;
-              return (
-                <NavLink
-                  key={it.to}
-                  to={it.to}
-                  end={it.end}
-                  className={({ isActive }) =>
-                    `inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2 text-base font-extrabold transition ${
-                      isActive ? 'bg-slate-900 text-white' : 'text-slate-800 hover:bg-white/80'
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{it.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
-
           <div className="flex items-center gap-2">
-            <span className="hidden text-sm font-bold text-slate-700 lg:inline">{me?.name}</span>
-            <button
-              type="button"
-              onClick={() => void onRefreshApp()}
-              disabled={updating}
-              aria-label="アプリを更新"
-              title="最新のアプリ・データに更新"
-              className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3 py-2 text-sm font-extrabold text-slate-800 hover:bg-white disabled:opacity-60"
-            >
-              <RefreshCw className={`h-4 w-4 ${updating ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{updating ? '更新中…' : '更新'}</span>
-            </button>
+            <span className="hidden text-sm font-bold text-slate-700 sm:inline">{me?.name}</span>
             <button
               type="button"
               onClick={() => void logout()}
@@ -149,7 +118,11 @@ export function TherapistLayout() {
               </div>
 
               <nav className="space-y-2">
-                {[...mainNav, { to: '/t/exercises', label: '体操一覧', icon: Dumbbell, end: false }].map((it) => {
+                {[
+                  ...mainNav,
+                  { to: '/t/exercises', label: '体操一覧', icon: Dumbbell, end: false },
+                  { to: '/t/settings', label: '設定', icon: Settings, end: false },
+                ].map((it) => {
                   const Icon = it.icon;
                   return (
                     <NavLink
@@ -159,7 +132,9 @@ export function TherapistLayout() {
                       onClick={() => setMenuOpen(false)}
                       className={({ isActive }) =>
                         `flex min-h-13 items-center gap-3 rounded-2xl px-4 py-2.5 text-base font-extrabold transition ${
-                          isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900 hover:bg-slate-100'
+                          isActive
+                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-50 text-slate-900 hover:bg-slate-100'
                         }`
                       }
                     >
@@ -213,7 +188,9 @@ export function TherapistLayout() {
               end={it.end}
               className={({ isActive }) =>
                 `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-sm font-extrabold transition ${
-                  isActive ? 'bg-slate-900/90 text-white' : 'text-slate-900 hover:bg-white/60'
+                  isActive
+                    ? 'bg-gradient-to-br from-sky-600/95 to-indigo-600/95 text-white shadow-md shadow-sky-700/20'
+                    : 'text-slate-900/85 hover:bg-white/50'
                 }`
               }
             >
@@ -285,17 +262,6 @@ export function MemberLayout() {
               </div>
             </Link>
           </div>
-          <button
-            type="button"
-            onClick={() => void onRefreshApp()}
-            disabled={updating}
-            aria-label="アプリを更新"
-            title="最新の状態に更新"
-            className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3 py-2 text-sm font-extrabold text-slate-900 hover:bg-white disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${updating ? 'animate-spin' : ''}`} />
-            <span>{updating ? '更新中' : '更新'}</span>
-          </button>
         </div>
       </header>
 
@@ -334,7 +300,9 @@ export function MemberLayout() {
                       onClick={() => setMenuOpen(false)}
                       className={({ isActive }) =>
                         `flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2.5 text-lg font-extrabold ${
-                          isActive ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'
+                          isActive
+                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-50 text-slate-900'
                         }`
                       }
                     >
@@ -378,7 +346,9 @@ export function MemberLayout() {
               end={t.end}
               className={({ isActive }) =>
                 `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-extrabold transition ${
-                  isActive ? 'bg-slate-900/90 text-white' : 'text-slate-900 hover:bg-white/60'
+                  isActive
+                    ? 'bg-gradient-to-br from-sky-600/95 to-indigo-600/95 text-white shadow-md shadow-sky-700/20'
+                    : 'text-slate-900/85 hover:bg-white/50'
                 }`
               }
             >

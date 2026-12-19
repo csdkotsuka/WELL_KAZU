@@ -72,6 +72,11 @@ export interface Participant {
   checkedInAt: string | null;
   checkinMethod: 'qr' | 'manual' | null;
   tags: RiskTagCode[];
+  activePrescriptionId: string | null;
+  activePrescriptionTitle: string | null;
+  checklistDoneDays7: number;
+  checklistLastDate: string | null;
+  checklistLatestPain: number | null;
 }
 
 export interface RiskGroup {

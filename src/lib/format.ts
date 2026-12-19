@@ -32,8 +32,10 @@ export function formatTimeJst(iso: string): string {
   }).format(d);
 }
 
+const PUBLIC_ORIGIN = 'https://well-kazu.inteve-cloud.com';
+
 export function absUrl(path: string): string {
-  return `${window.location.origin}${path}`;
+  return `${PUBLIC_ORIGIN}${path}`;
 }
 
 export function formatRelativeTimeJa(iso: string): string {
