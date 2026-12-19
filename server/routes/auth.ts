@@ -58,6 +58,10 @@ authRoutes.patch('/me', requireAuth, async (c) => {
   const body = await parseBody(c, updateMeSchema);
   const sets: string[] = [];
   const vals: unknown[] = [];
+  if (body.name !== undefined) {
+    sets.push('name = ?');
+    vals.push(body.name);
+  }
   if (body.nickname !== undefined) {
     sets.push('nickname = ?');
     vals.push(body.nickname || null);
@@ -175,7 +179,7 @@ authRoutes.post('/auth/qr/link', async (c) => {
 // かんたんログイン用の参加者一覧（名前と会員IDのみ）
 authRoutes.get('/auth/quick-members', async (c) => {
   const rows = await c.env.DB.prepare(
-    "SELECT id, name, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC LIMIT 12",
+    "SELECT id, name, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC",
   ).all<{ id: string; name: string; member_code: string | null }>();
   return c.json({
     data: rows.results.map((r) => ({ id: r.id, name: r.name, memberCode: r.member_code })),

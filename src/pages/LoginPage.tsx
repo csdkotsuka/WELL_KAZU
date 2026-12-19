@@ -27,10 +27,18 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api
-      .get<QuickMember[]>('/auth/quick-members')
-      .then(setQuickMembers)
-      .catch(() => {});
+    const loadQuick = () => {
+      api
+        .get<QuickMember[]>('/auth/quick-members')
+        .then(setQuickMembers)
+        .catch(() => {});
+    };
+    loadQuick();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadQuick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   async function onQuickLogin(memberId: string) {

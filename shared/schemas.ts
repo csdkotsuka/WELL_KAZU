@@ -33,6 +33,7 @@ export const quickLoginSchema = z.object({
 });
 
 export const updateMeSchema = z.object({
+  name: z.string().trim().min(1, 'お名前を入力してください').max(40).optional(),
   nickname: z.string().trim().max(20).optional(),
   fontScale: z.enum(['normal', 'large', 'xlarge']).optional(),
 });

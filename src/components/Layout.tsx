@@ -14,14 +14,19 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/authContext';
 import { refreshPwaApp } from '../lib/pwa';
 
 export function TherapistLayout() {
-  const { me, logout } = useAuth();
+  const { me, refresh, logout } = useAuth();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    void refresh();
+  }, [pathname, refresh]);
 
   async function onRefreshApp() {
     setUpdating(true);
@@ -223,9 +228,14 @@ export function TherapistLayout() {
 }
 
 export function MemberLayout() {
-  const { me } = useAuth();
+  const { me, refresh } = useAuth();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    void refresh();
+  }, [pathname, refresh]);
 
   async function onRefreshApp() {
     setUpdating(true);

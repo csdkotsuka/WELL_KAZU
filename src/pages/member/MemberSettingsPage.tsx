@@ -7,7 +7,8 @@ import { useAuth } from '../../lib/authContext';
 import { refreshPwaApp } from '../../lib/pwa';
 
 export function MemberSettingsPage() {
-  const { me, setMe, logout } = useAuth();
+  const { me, setMe, refresh, logout } = useAuth();
+  const [name, setName] = useState(me?.name ?? '');
   const [nickname, setNickname] = useState(me?.nickname ?? '');
   const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'large');
   const [saved, setSaved] = useState(false);
@@ -15,7 +16,12 @@ export function MemberSettingsPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
     if (me) {
+      setName(me.name);
       setNickname(me.nickname ?? '');
       setFontScale(me.fontScale);
     }
@@ -26,7 +32,7 @@ export function MemberSettingsPage() {
     setErr(null);
     setSaved(false);
     try {
-      const updated = await api.patch<Me>('/me', { nickname, fontScale });
+      const updated = await api.patch<Me>('/me', { name: name.trim(), nickname, fontScale });
       setMe(updated);
       setSaved(true);
     } catch (ex) {
@@ -51,6 +57,19 @@ export function MemberSettingsPage() {
 
       <GlassCard>
         <form onSubmit={(e) => void onSave(e)} className="space-y-4">
+          <div>
+            <label htmlFor="m-name" className="mb-1.5 block text-base font-extrabold text-slate-800">
+              お名前（ページ上部やログイン画面に表示されます）
+            </label>
+            <input
+              id="m-name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg font-bold text-slate-900"
+            />
+          </div>
+
           <div>
             <label htmlFor="m-nick" className="mb-1.5 block text-base font-extrabold text-slate-800">
               ニックネーム（仲間の画面に表示されます）
