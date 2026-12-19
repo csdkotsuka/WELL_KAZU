@@ -325,13 +325,16 @@ eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
   const user = c.get('user');
   const eventId = c.req.param('id');
   const ev = await c.env.DB.prepare(
-    `SELECT capacity, status,
+    `SELECT capacity, status, end_at,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = events.id AND ep.status IN ('reserved','attended')) as cnt
      FROM events WHERE id = ?`,
   )
     .bind(eventId)
-    .first<{ capacity: number; status: string; cnt: number }>();
+    .first<{ capacity: number; status: string; end_at: string; cnt: number }>();
   if (!ev || ev.status === 'cancelled') fail(404, 'not_found', 'イベントが見つかりません');
+  if (ev.status === 'completed' || ev.end_at < nowIso()) {
+    fail(400, 'event_ended', '終了したイベントは予約できません');
+  }
 
   const status: ParticipantStatus = ev.cnt >= ev.capacity ? 'waitlisted' : 'reserved';
   await c.env.DB.prepare(

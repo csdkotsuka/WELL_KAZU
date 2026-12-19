@@ -89,6 +89,9 @@ export function MemberHomePage() {
         </div>
       )}
 
+      {/* 今日の体調チェック */}
+      <DailyConditionCard todayDate={data.date} />
+
       {/* 美尻体操 30日チェック表 */}
       <CheckSheetCard />
 
@@ -235,9 +238,6 @@ export function MemberHomePage() {
           );
         })
       )}
-
-      {/* Cheer 統合: 今日の体調チェック & 直近推移 */}
-      <DailyConditionCard todayDate={data.date} />
     </div>
   );
 }

@@ -47,6 +47,7 @@ if REPLACE_MODE:
         "DELETE FROM member_devices;",
         "DELETE FROM member_profiles;",
         "DELETE FROM users WHERE role = 'member';",
+        "DELETE FROM exercises;",
     ])
 
 # ---------- リスクタグ定義 ----------
@@ -110,16 +111,84 @@ def yt(name):
     return "https://www.youtube.com/results?search_query=" + quote(name + " 高齢者 体操")
 
 exercises = [
-    ("ex1", "椅子に座って膝伸ばし", "太ももの前の筋肉（大腿四頭筋）を鍛えます。", ["椅子に深く座り、背すじを伸ばす", "片方の膝をゆっくり伸ばし、つま先を天井へ向ける", "5秒止めて、ゆっくり下ろす"], "膝に痛みが出る場合は伸ばす角度を小さくしましょう。", "sitting", [], None, 10, 2, 5),
-    ("ex2", "浅いスクワット", "椅子の背につかまり、足腰を鍛えます。", ["椅子の背に両手を添えて立つ", "お尻を少し後ろに引きながら膝を軽く曲げる", "膝がつま先より前に出ないようにして戻る"], "深く曲げすぎないこと。", "standing", [], None, 10, 2, None),
-    ("ex3", "スクワット（深め）", "太もも・お尻をしっかり鍛えます。", ["足を肩幅に開いて立つ", "太ももが床と平行になるまで腰を落とす", "ゆっくり立ち上がる"], "膝や腰に痛みがある方は行わないでください。", "standing", ["knee", "balance", "osteoporosis"], "ex2", 10, 2, None),
-    ("ex4", "かかと上げ（椅子につかまって）", "ふくらはぎを鍛え、転倒を予防します。", ["椅子の背につかまって立つ", "ゆっくりかかとを上げる", "ゆっくり下ろす"], "ふらつく場合は両手でしっかりつかまりましょう。", "standing", [], None, 15, 2, None),
-    ("ex5", "片脚立ち（支えなし）", "バランス能力を高めます。", ["まっすぐ立つ", "片脚を床から少し上げる", "30秒保つ"], "転倒の危険があるため必ず周囲を確認。", "standing", ["balance", "bp_dizziness"], "ex4", None, 2, 30),
-    ("ex6", "胸を開くストレッチ", "丸くなった背中と肩を伸ばします。", ["椅子に座り、両手を後ろで組む", "胸を前に張り、肩甲骨を寄せる", "呼吸を続けながら10秒保つ"], "息を止めないようにしましょう。", "sitting", [], None, 5, 1, 10),
-    ("ex7", "体幹ひねり運動", "腰まわりの柔軟性を高めます。", ["椅子に座り、胸の前で腕を組む", "上半身を左右にリズムよくひねる"], "腰痛・骨粗鬆症の方は控えてください。", "sitting", ["lumbar_kyphosis", "osteoporosis"], "ex8", 10, 2, None),
-    ("ex8", "座って骨盤の前後傾", "腰に負担をかけずに骨盤まわりを動かします。", ["椅子に浅く座る", "おへそを前に出すように骨盤を起こす", "背中を丸めるように骨盤を倒す"], "痛みのない範囲でゆっくり行います。", "sitting", [], None, 10, 2, None),
-    ("ex9", "立って前屈ストレッチ", "太ももの裏を伸ばします。", ["足を揃えて立つ", "膝を伸ばしたまま上体を前に倒す"], "血圧が高い方・腰痛のある方は行わないでください。", "standing", ["bp_dizziness", "lumbar_kyphosis", "osteoporosis"], "ex6", None, 1, 20),
-    ("ex10", "あご引き運動", "頭が前に出る姿勢を整えます。", ["背すじを伸ばして座る", "あごを水平に後ろへ引く（二重あごを作るように）", "5秒保って戻す"], "首に痛みが出たら中止。", "sitting", [], None, 10, 1, 5),
+    (
+        "ex1",
+        "マーメイド伸び",
+        "使う筋肉：お腹・腰まわり（反り腰・猫背リセット）",
+        ["椅子に深く座り、背すじを伸ばす", "片手を頭の上に上げ、体を横に気持ちよく伸ばす", "左右5回ずつ行う"],
+        "痛みの出ない範囲で、呼吸を止めずに行いましょう。",
+        "sitting",
+        [],
+        None,
+        5,
+        1,
+        None,
+    ),
+    (
+        "ex2",
+        "骨盤ゆらゆら",
+        "使う筋肉：骨盤底筋・脚の付け根（腰椎・骨盤の連動）",
+        ["椅子に浅めに座る", "おへそを前に出すように骨盤を起こし、次に背中を丸めるように倒す", "往復5〜10回ゆっくり行う"],
+        "腰に痛みが出る場合は動きを小さくしましょう。",
+        "sitting",
+        [],
+        None,
+        10,
+        1,
+        None,
+    ),
+    (
+        "ex3",
+        "座って足踏み・股上げ",
+        "使う筋肉：脚の付け根・太もも（つまずき予防・歩行力）",
+        ["椅子に座り、背すじを伸ばす", "太ももを交互にしっかり持ち上げて足踏みする", "左右10回ずつ行う"],
+        "体が後ろに倒れないように意識しましょう。",
+        "sitting",
+        [],
+        None,
+        10,
+        1,
+        None,
+    ),
+    (
+        "ex4",
+        "つま先3秒キープ",
+        "使う筋肉：骨盤底筋・脚の付け根（腰椎・骨盤の連動）",
+        ["椅子の背に軽く手を添えて立つ", "かかとを上げてつま先立ちになり、3秒キープする", "10回×1〜2セット行う"],
+        "ふらつく場合は必ず椅子や壁につかまって行いましょう。",
+        "standing",
+        [],
+        None,
+        10,
+        2,
+        3,
+    ),
+    (
+        "ex5",
+        "飛行機ポーズ",
+        "使う筋肉：お尻・背中・バランス",
+        ["椅子の背につかまって立つ", "片脚を後ろへゆっくり引き、上体を少し前に傾ける", "左右5回ずつ行う"],
+        "バランスを崩さないよう、しっかり支えを持って行いましょう。",
+        "standing",
+        ["balance"],
+        "ex2",
+        5,
+        1,
+        None,
+    ),
+    (
+        "ex6",
+        "踏み込みツイスト",
+        "使う筋肉：太もも・お尻・お腹まわり",
+        ["胸の前で手を合わせ、片脚を斜め前に踏み込む", "踏み込んだ脚の方向へ上体をひねる", "左右5回ずつ行う"],
+        "膝が内側に入らないように注意して行いましょう。",
+        "standing",
+        ["knee"],
+        "ex3",
+        5,
+        1,
+        None,
+    ),
 ]
 for e in sorted(exercises, key=lambda x: 0 if x[7] is None else 1):
     eid, name, desc, steps, caut, posture, contra, alt, reps, sets, hold = e
@@ -179,6 +248,102 @@ for idx, (eid, eval_date, mid, one_leg, cs30, ring) in enumerate(evaluations, st
     out.append(
         f"INSERT INTO periodic_evaluations (id,member_id,therapist_id,eval_date,cs30,grip_r,grip_l,one_leg_r,one_leg_l,tug,ring_test,advice,next_goal,created_at) VALUES "
         f"({q('pe_' + str(idx))},{q(mid)},'t1',{q(eval_date)},{q(cs30)},NULL,NULL,{q(one_leg)},NULL,NULL,{q(ring)},NULL,NULL,{q(ts)});"
+    )
+
+# ---------- 処方・実施記録・みんなのフィード・応援（ダミー） ----------
+ex_by_id = {e[0]: e for e in exercises}
+sample_rx = {
+    "m1": ["ex1", "ex4", "ex5", "ex6"],
+    "m2": ["ex1", "ex2", "ex3", "ex4"],
+    "m9": ["ex1", "ex4", "ex5", "ex6"],
+    "m10": ["ex1", "ex3", "ex4", "ex6"],
+    "m14": ["ex1", "ex4", "ex5", "ex6"],
+    "m20": ["ex1", "ex2", "ex4", "ex5"],
+}
+for mid, items in sample_rx.items():
+    pid = f"p_{mid}"
+    out.append(
+        f"INSERT INTO prescriptions VALUES ({q(pid)},{q(mid)},'t1',NULL,'美尻・美姿勢 ホームエクササイズ',NULL,'event_broadcast','active','2026-12-16',NULL,'2026-12-16T03:00:00.000Z');"
+    )
+    for i, ex_id in enumerate(items):
+        e = ex_by_id[ex_id]
+        out.append(
+            f"INSERT INTO prescription_items VALUES ({q(pid + '_' + str(i))},{q(pid)},{q(ex_id)},{q(e[8])},{q(e[9])},{q(e[10])},'毎日',NULL,{i});"
+        )
+
+feed_samples = [
+    ("lg_d1", "fp_d1", "m9", "2026-12-17", 2, 1, "「マーメイド伸び」ほか4種目の自主トレを完了しました", "2026-12-17T09:30:00.000Z"),
+    ("lg_d2", "fp_d2", "m9", "2026-12-18", 3, 1, "「マーメイド伸び」ほか4種目の自主トレを完了しました", "2026-12-18T10:15:00.000Z"),
+    ("lg_d3", "fp_d3", "m10", "2026-12-18", 2, 2, "「つま先3秒キープ」までしっかりできました！", "2026-12-18T08:40:00.000Z"),
+    ("lg_d4", "fp_d4", "m14", "2026-12-19", 4, 0, "「飛行機ポーズ」バランスを意識して頑張りました", "2026-12-19T01:20:00.000Z"),
+    ("lg_d5", "fp_d5", "m20", "2026-12-19", 1, 2, "無理のない範囲で2種目クリアしました！", "2026-12-19T02:10:00.000Z"),
+]
+for lid, fpid, mid, dstr, streak, pain, msg, ts in feed_samples:
+    item_ids = [f"p_{mid}_{i}" for i in range(len(sample_rx[mid]))]
+    out.append(
+        f"INSERT INTO exercise_logs VALUES ({q(lid)},{q(mid)},{q('p_' + mid)},{q(dstr)},{q(item_ids)},1,{pain},NULL,{q(ts)});"
+    )
+    out.append(
+        f"INSERT INTO feed_posts VALUES ({q(fpid)},{q(mid)},{q(lid)},{q(msg)},{streak},{q(ts)});"
+    )
+
+cheer_samples = [
+    ("ch_d1", "fp_d1", "m10", "clap"),
+    ("ch_d2", "fp_d1", "m20", "flower"),
+    ("ch_d3", "fp_d2", "m14", "fire"),
+    ("ch_d4", "fp_d3", "m9", "muscle"),
+    ("ch_d5", "fp_d4", "m9", "clap"),
+    ("ch_d6", "fp_d4", "m10", "fire"),
+    ("ch_d7", "fp_d5", "m9", "flower"),
+]
+for cid, fpid, frm, stamp in cheer_samples:
+    out.append(f"INSERT INTO cheers VALUES ({q(cid)},{q(fpid)},{q(frm)},{q(stamp)},NULL,'2026-12-19T03:00:00.000Z');")
+
+# ---------- 体操グループチャット（ダミー） ----------
+chat_samples = [
+    ("cm_d1", "e_20261216", "t1", "先日の体操お疲れさまでした！まずは1日2種目から、無理のない範囲で続けてみましょう😊", "2026-12-16T05:00:00.000Z"),
+    ("cm_d2", "e_20261216", "m9", "ありがとうございました！マーメイド伸びが気持ちよくて毎朝やっています。", "2026-12-17T01:00:00.000Z"),
+    ("cm_d3", "e_20261216", "m10", "つま先3秒キープ、最初はふらつきましたが椅子につかまると安定しますね！", "2026-12-18T02:30:00.000Z"),
+    ("cm_d4", "e_20261216", "m20", "みなさんの頑張りを見て私も今日チェックつけました！よろしくお願いします。", "2026-12-19T01:10:00.000Z"),
+    ("cm_d5", "e_20261128", "t1", "11/28参加のみなさん、調子はいかがですか？飛行機ポーズは椅子につかまって安全にどうぞ！", "2026-12-17T04:00:00.000Z"),
+    ("cm_d6", "e_20261128", "m14", "毎日続けています！背筋が伸びてきた気がします。", "2026-12-18T06:00:00.000Z"),
+]
+for cmid, eid, sid, msg, ts in chat_samples:
+    out.append(
+        f"INSERT INTO event_chat_messages VALUES ({q(cmid)},{q(eid)},{q(sid)},{q(msg)},{q(ts)});"
+    )
+
+# ---------- 美尻体操 30日チェック票（ダミー） ----------
+goal_samples = [
+    ("m9", "階段を息切れせずにすいすい上れるようになる！"),
+    ("m10", "毎日2種目以上続けて15分パーソナルを目指す"),
+    ("m14", "姿勢をまっすぐ保ってウォーキングを楽しむ"),
+    ("m20", "転ばない体づくりと腰痛予防"),
+]
+for mid, gtxt in goal_samples:
+    out.append(
+        f"INSERT INTO check_sheet_goals VALUES ({q(mid)},{q(gtxt)},'2026-12-16','2026-12-19T02:00:00.000Z');"
+    )
+
+sheet_samples = [
+    ("m9", 1, "2026-12-16", ["mermaid", "tiptoe"]),
+    ("m9", 2, "2026-12-17", ["mermaid", "tiptoe", "airplane"]),
+    ("m9", 3, "2026-12-18", ["mermaid", "twist"]),
+    ("m9", 4, "2026-12-19", ["mermaid", "tiptoe", "airplane", "twist"]),
+    ("m10", 1, "2026-12-16", ["mermaid", "tiptoe"]),
+    ("m10", 2, "2026-12-17", ["tiptoe"]),
+    ("m10", 3, "2026-12-18", ["mermaid", "tiptoe", "twist"]),
+    ("m14", 1, "2026-12-15", ["mermaid", "airplane"]),
+    ("m14", 2, "2026-12-16", ["mermaid", "tiptoe", "airplane"]),
+    ("m14", 3, "2026-12-17", ["tiptoe", "twist"]),
+    ("m14", 4, "2026-12-18", ["mermaid", "tiptoe", "airplane"]),
+    ("m14", 5, "2026-12-19", ["mermaid", "tiptoe", "airplane", "twist"]),
+    ("m20", 1, "2026-12-18", ["mermaid", "tiptoe"]),
+    ("m20", 2, "2026-12-19", ["mermaid", "airplane"]),
+]
+for idx, (mid, day_num, cdate, items) in enumerate(sheet_samples, start=1):
+    out.append(
+        f"INSERT INTO check_sheet_entries VALUES ({q('cse_' + str(idx))},{q(mid)},{day_num},{q(cdate)},{q(items)},{q(cdate + 'T10:00:00.000Z')});"
     )
 
 print("\n".join(out))

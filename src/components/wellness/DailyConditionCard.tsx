@@ -70,7 +70,7 @@ export function DailyConditionCard({ todayDate }: { todayDate: string }) {
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-xl font-black text-slate-900">
           <Activity className="h-6 w-6 text-emerald-700" />
-          今日の体調チェック（Cheer）
+          今日の体調チェック
         </h2>
         <span className="text-sm font-extrabold text-slate-700">{todayDate}</span>
       </div>

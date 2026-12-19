@@ -1,4 +1,4 @@
-import { Check, Gift, Sparkles } from 'lucide-react';
+import { Calendar, Check, Gift, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   CHECK_SHEET_EXERCISES,
@@ -9,9 +9,21 @@ import type { CheckSheetData, CheckSheetEntry } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../ui';
 import { ApiClientError, api } from '../../lib/api';
 
+function todayJstStr(): string {
+  return new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+function shortDate(iso: string | null | undefined): string {
+  if (!iso || iso.length < 10) return '';
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  return `${m}/${d}`;
+}
+
 export function CheckSheetCard() {
   const [data, setData] = useState<CheckSheetData | null>(null);
   const [selectedDay, setSelectedDay] = useState<number>(1);
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayJstStr());
   const [goalText, setGoalText] = useState('');
   const [goalSaved, setGoalSaved] = useState(false);
   const [savingDay, setSavingDay] = useState(false);
@@ -22,17 +34,11 @@ export function CheckSheetCard() {
       const res = await api.get<CheckSheetData>('/me/check-sheet');
       setData(res);
       setGoalText(res.goalText);
-      // まだ記録がない最初の日を初期選択にする（全30日埋まっていれば30）
-      const recordedDays = new Set(res.entries.filter((e) => e.items.length > 0).map((e) => e.dayNumber));
-      let nextDay = 1;
-      for (let d = 1; d <= 30; d++) {
-        if (!recordedDays.has(d)) {
-          nextDay = d;
-          break;
-        }
-        nextDay = d;
-      }
+      const maxRecorded = res.entries.reduce((max, e) => (e.items.length > 0 ? Math.max(max, e.dayNumber) : max), 0);
+      const nextDay = Math.min(30, maxRecorded + 1);
       setSelectedDay(nextDay);
+      const found = res.entries.find((e) => e.dayNumber === nextDay);
+      setSelectedDate(found?.checkedDate ?? todayJstStr());
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : 'チェック表の読み込みに失敗しました');
     }
@@ -49,22 +55,29 @@ export function CheckSheetCard() {
     entryMap.set(e.dayNumber, e);
   }
 
+  // 記録済みの最大日目 + 1 までを押せるようにする（過去の修正＋次の1日のみ有効）
+  const maxRecordedDay = data.entries.reduce((max, e) => (e.items.length > 0 ? Math.max(max, e.dayNumber) : max), 0);
+  const maxEnabledDay = Math.min(30, maxRecordedDay + 1);
+
   const currentEntry = entryMap.get(selectedDay);
   const currentItems = currentEntry?.items ?? [];
   const qualifiedDays = data.entries.filter((e) => e.items.length >= 2).length;
   const milestoneMsg = CHECK_SHEET_MILESTONES[selectedDay];
 
-  async function toggleExercise(itemId: CheckSheetItemId) {
-    if (savingDay || !data) return;
-    const nextItems = currentItems.includes(itemId)
-      ? currentItems.filter((x) => x !== itemId)
-      : [...currentItems, itemId];
+  function selectDay(day: number) {
+    setSelectedDay(day);
+    const ent = entryMap.get(day);
+    setSelectedDate(ent?.checkedDate ?? todayJstStr());
+  }
 
+  async function saveDay(items: CheckSheetItemId[], dateStr: string) {
+    if (savingDay || !data) return;
     setSavingDay(true);
     setErr(null);
     try {
       const saved = await api.put<CheckSheetEntry>(`/me/check-sheet/day/${selectedDay}`, {
-        items: nextItems,
+        checkedDate: dateStr || null,
+        items,
       });
       setData((prev) => {
         if (!prev) return prev;
@@ -78,6 +91,20 @@ export function CheckSheetCard() {
       setErr(ex instanceof ApiClientError ? ex.message : '保存に失敗しました');
     } finally {
       setSavingDay(false);
+    }
+  }
+
+  async function toggleExercise(itemId: CheckSheetItemId) {
+    const nextItems = currentItems.includes(itemId)
+      ? currentItems.filter((x) => x !== itemId)
+      : [...currentItems, itemId];
+    await saveDay(nextItems, selectedDate);
+  }
+
+  async function onDateChange(nextDate: string) {
+    setSelectedDate(nextDate);
+    if (currentItems.length > 0) {
+      await saveDay(currentItems, nextDate);
     }
   }
 
@@ -117,57 +144,76 @@ export function CheckSheetCard() {
 
       <ErrorBanner message={err} />
 
-      {/* 1〜30日目の選択グリッド */}
+      {/* 1〜30日目の選択グリッド（記録済み＋次の1日だけ有効） */}
       <div className="space-y-2">
-        <p className="text-base font-extrabold text-slate-800">何日目ですか？（タップで切り替え）</p>
-        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+        <p className="text-base font-extrabold text-slate-800">何日目ですか？（過去の日も修正できます）</p>
+        <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
           {Array.from({ length: 30 }, (_, idx) => idx + 1).map((day) => {
             const ent = entryMap.get(day);
             const cnt = ent?.items.length ?? 0;
+            const dateLabel = shortDate(ent?.checkedDate);
             const isSelected = day === selectedDay;
-            const isMilestone = day in CHECK_SHEET_MILESTONES;
+            const enabled = day <= maxEnabledDay || cnt > 0;
             return (
               <button
                 key={day}
                 type="button"
-                onClick={() => setSelectedDay(day)}
-                className={`relative flex min-h-12 flex-col items-center justify-center rounded-xl border-2 text-base font-black transition ${
-                  isSelected
-                    ? 'border-sky-700 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
-                    : cnt >= 2
-                      ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
-                      : cnt === 1
-                        ? 'border-amber-300 bg-amber-50 text-amber-950'
-                        : isMilestone
-                          ? 'border-rose-200 bg-rose-50/60 text-slate-900'
-                          : 'border-slate-200 bg-white text-slate-800'
+                disabled={!enabled}
+                onClick={() => selectDay(day)}
+                className={`flex min-h-14 flex-col items-center justify-center rounded-xl border-2 px-0.5 py-1 text-sm font-black transition ${
+                  !enabled
+                    ? 'cursor-not-allowed border-slate-200/70 bg-slate-100/70 text-slate-400'
+                    : isSelected
+                      ? 'border-sky-700 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                      : cnt >= 2
+                        ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                        : cnt === 1
+                          ? 'border-amber-300 bg-amber-50 text-amber-950'
+                          : 'border-slate-300 bg-white text-slate-900'
                 }`}
               >
-                <span>{day}</span>
-                {cnt > 0 && (
+                <span>{day}日</span>
+                {dateLabel ? (
+                  <span className={`text-[11px] leading-tight ${isSelected ? 'text-white/95' : 'text-slate-700'}`}>
+                    {dateLabel}
+                  </span>
+                ) : cnt > 0 ? (
                   <span className={`text-xs leading-none ${isSelected ? 'text-white' : 'text-emerald-800'}`}>
                     {cnt >= 2 ? '◎' : '○'}
                   </span>
-                )}
+                ) : null}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 選択中の日の4種目チェック */}
-      <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white/85 p-4">
+      {/* 選択中の日の日付入力＋4種目チェック */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white/85 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-lg font-black text-slate-900">
-            {selectedDay}日目
-            {currentEntry?.checkedDate ? `（${currentEntry.checkedDate.slice(5).replace('-', '/')}）` : ''}
-          </p>
-          {currentItems.length >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
-              <Sparkles className="h-4 w-4" />
-              2種目以上クリア！
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-lg font-black text-slate-900">{selectedDay}日目</span>
+            {currentItems.length >= 2 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
+                <Sparkles className="h-4 w-4" />
+                2種目以上クリア！
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="cs-date" className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-700">
+              <Calendar className="h-4 w-4" />
+              実施日
+            </label>
+            <input
+              id="cs-date"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => void onDateChange(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900"
+            />
+          </div>
         </div>
 
         {milestoneMsg && (

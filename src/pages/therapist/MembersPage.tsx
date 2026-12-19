@@ -294,17 +294,25 @@ export function MembersPage() {
                     </div>
                   </div>
 
-                  {/* 30日×4種目のチェック部分マトリクス */}
+                  {/* 30日×4種目のチェック部分マトリクス（何日目が何月何日か表示） */}
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[680px] border-collapse text-center text-xs">
+                    <table className="w-full min-w-[760px] border-collapse text-center text-xs">
                       <thead>
                         <tr className="border-b border-slate-300 text-slate-700">
                           <th className="py-1.5 pr-2 text-left font-black whitespace-nowrap">運動項目</th>
-                          {days.map((d) => (
-                            <th key={d} className="w-6 py-1.5 font-extrabold">
-                              {d}
-                            </th>
-                          ))}
+                          {days.map((d) => {
+                            const cdate = entryMap.get(d)?.checkedDate;
+                            const md =
+                              cdate && cdate.length >= 10
+                                ? `${Number(cdate.slice(5, 7))}/${Number(cdate.slice(8, 10))}`
+                                : '';
+                            return (
+                              <th key={d} className="w-8 py-1 font-extrabold leading-tight">
+                                <span className="block">{d}</span>
+                                <span className="block text-[10px] font-bold text-slate-500">{md || '-'}</span>
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">

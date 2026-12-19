@@ -1,10 +1,25 @@
-import { CalendarPlus, MapPin, Pencil, Users } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ExternalLink, List, MapPin, Pencil, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { EventSummary } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
+
+const GOOGLE_CALENDAR_EMBED_URL =
+  'https://calendar.google.com/calendar/embed?src=c_98e7dfa2a2781397f4eca3de6e67f3566037a4ce0466ae362aef8c98cdaac9bc%40group.calendar.google.com&ctz=Asia%2FTokyo';
+
+function googleCalAddUrl(ev: EventSummary): string {
+  const fmt = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: ev.title,
+    dates: `${fmt(ev.startAt)}/${fmt(ev.endAt)}`,
+    details: ev.description ?? '',
+    location: ev.venue ?? '',
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 
 function toJstParts(iso: string): { date: string; time: string } {
   const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
@@ -13,6 +28,7 @@ function toJstParts(iso: string): { date: string; time: string } {
 
 export function EventsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -110,9 +126,46 @@ export function EventsPage() {
         }
       />
 
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab('list')}
+          className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+            tab === 'list' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+          }`}
+        >
+          <List className="h-4 w-4" />
+          イベント一覧
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('calendar')}
+          className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+            tab === 'calendar' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+          }`}
+        >
+          <CalendarDays className="h-4 w-4" />
+          カレンダー表示
+        </button>
+      </div>
+
       <ErrorBanner message={err} />
 
-      {loading ? (
+      {tab === 'calendar' ? (
+        <GlassCard className="space-y-3 p-3 sm:p-4">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <iframe
+              title="いきいき体操Googleカレンダー"
+              src={GOOGLE_CALENDAR_EMBED_URL}
+              className="h-[560px] w-full border-0"
+              loading="lazy"
+            />
+          </div>
+          <p className="text-sm font-bold text-slate-700">
+            各イベントカードの「Googleカレンダーに追加」から、このカレンダーへ予定を登録できます。
+          </p>
+        </GlassCard>
+      ) : loading ? (
         <LoadingCard />
       ) : events.length === 0 ? (
         <GlassCard className="p-8 text-center">
@@ -149,9 +202,20 @@ export function EventsPage() {
                   出席 {ev.attendedCount} 名 / 予約 {ev.reservedCount} 名（定員 {ev.capacity}）
                 </p>
               </div>
-              <Link to={`/t/events/${ev.id}`} className="block pt-1">
-                <Btn className="w-full">詳細・顧客登録・QR受付</Btn>
-              </Link>
+              <div className="space-y-2 pt-1">
+                <Link to={`/t/events/${ev.id}`} className="block">
+                  <Btn className="w-full">詳細・顧客登録・QR受付</Btn>
+                </Link>
+                <a
+                  href={googleCalAddUrl(ev)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white/85 px-3 py-2 text-xs font-extrabold text-slate-800 hover:bg-white"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Googleカレンダーに追加
+                </a>
+              </div>
             </GlassCard>
           ))}
         </div>
