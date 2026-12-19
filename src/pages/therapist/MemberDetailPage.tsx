@@ -344,14 +344,14 @@ export function MemberDetailPage() {
                   rows={2}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-bold"
                 />
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
                     aria-label="収縮期血圧"
                     type="number"
                     placeholder="最高血圧"
                     value={bpSys}
                     onChange={(e) => setBpSys(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
+                    className="min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
                   />
                   <input
                     aria-label="拡張期血圧"
@@ -359,7 +359,7 @@ export function MemberDetailPage() {
                     placeholder="最低血圧"
                     value={bpDia}
                     onChange={(e) => setBpDia(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
+                    className="min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
                   />
                   <input
                     aria-label="転倒回数"
@@ -367,7 +367,7 @@ export function MemberDetailPage() {
                     placeholder="転倒回数"
                     value={falls}
                     onChange={(e) => setFalls(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
+                    className="min-w-0 rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-bold"
                   />
                 </div>
                 <Btn type="submit" disabled={busy} className="w-full">
@@ -546,8 +546,8 @@ export function MemberDetailPage() {
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label htmlFor="ed-kana" className="mb-1 block text-xs font-extrabold text-slate-800">
                 ふりがな
               </label>
@@ -556,10 +556,10 @@ export function MemberDetailPage() {
                 value={editNameKana}
                 onChange={(e) => setEditNameKana(e.target.value)}
                 placeholder="ヤマダ ハナコ"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="ed-nick" className="mb-1 block text-xs font-extrabold text-slate-800">
                 ニックネーム
               </label>
@@ -567,12 +567,12 @@ export function MemberDetailPage() {
                 id="ed-nick"
                 value={editNickname}
                 onChange={(e) => setEditNickname(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label htmlFor="ed-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
                 生年月日
               </label>
@@ -581,10 +581,10 @@ export function MemberDetailPage() {
                 type="date"
                 value={editBirthDate}
                 onChange={(e) => setEditBirthDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="ed-gender" className="mb-1 block text-xs font-extrabold text-slate-800">
                 性別
               </label>
@@ -592,7 +592,7 @@ export function MemberDetailPage() {
                 id="ed-gender"
                 value={editGender}
                 onChange={(e) => setEditGender(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
               >
                 <option value="">未設定</option>
                 <option value="女性">女性</option>

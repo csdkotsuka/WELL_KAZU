@@ -240,8 +240,8 @@ export function PersonalPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-3 sm:col-span-1">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <label htmlFor="pt-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                 日付
               </label>
@@ -251,10 +251,10 @@ export function PersonalPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="pt-start" className="mb-1 block text-xs font-extrabold text-slate-800">
                 開始
               </label>
@@ -264,10 +264,10 @@ export function PersonalPage() {
                 required
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="pt-end" className="mb-1 block text-xs font-extrabold text-slate-800">
                 終了
               </label>
@@ -277,7 +277,7 @@ export function PersonalPage() {
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
           </div>
@@ -326,8 +326,8 @@ export function PersonalPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label htmlFor="qm-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
                 生年月日
               </label>
@@ -337,10 +337,10 @@ export function PersonalPage() {
                 required
                 value={newBirth}
                 onChange={(e) => setNewBirth(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="qm-gender" className="mb-1 block text-xs font-extrabold text-slate-800">
                 性別
               </label>
@@ -348,7 +348,7 @@ export function PersonalPage() {
                 id="qm-gender"
                 value={newGender}
                 onChange={(e) => setNewGender(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               >
                 <option value="女性">女性</option>
                 <option value="男性">男性</option>

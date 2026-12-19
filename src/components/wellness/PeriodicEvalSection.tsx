@@ -198,7 +198,7 @@ export function PeriodicEvalSection({ memberId }: { memberId: string }) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
               <label htmlFor="pe-cs30" className="mb-1 block text-xs font-extrabold text-slate-800">
                 CS-30（30秒立ち上がり・回）

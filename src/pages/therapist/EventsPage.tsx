@@ -172,8 +172,8 @@ export function EventsPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-3 sm:col-span-1">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <label htmlFor="ev-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                 開催日
               </label>
@@ -183,10 +183,10 @@ export function EventsPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="ev-start" className="mb-1 block text-xs font-extrabold text-slate-800">
                 開始
               </label>
@@ -196,10 +196,10 @@ export function EventsPage() {
                 required
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="ev-end" className="mb-1 block text-xs font-extrabold text-slate-800">
                 終了
               </label>
@@ -209,12 +209,12 @@ export function EventsPage() {
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="min-w-0 sm:col-span-2">
               <label htmlFor="ev-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
                 会場
               </label>
@@ -222,10 +222,10 @@ export function EventsPage() {
                 id="ev-venue"
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
                 定員
               </label>
@@ -236,7 +236,7 @@ export function EventsPage() {
                 max={200}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value))}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
           </div>
