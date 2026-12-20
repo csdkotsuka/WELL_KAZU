@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, MapPin, Users } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type { EventSummary } from '../../shared/types';
 import { formatTimeJst } from '../lib/format';
 import { GlassCard } from './ui';
@@ -31,6 +31,13 @@ export function EventCalendarView({
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month');
   const [cursorYmd, setCursorYmd] = useState<string>(() => todayYmd);
   const [selectedYmd, setSelectedYmd] = useState<string>(() => todayYmd);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchDeltaXRef = useRef(0);
+  const isSwipingRef = useRef(false);
+  const suppressClickUntilRef = useRef(0);
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, EventSummary[]>();
@@ -77,18 +84,74 @@ export function EventCalendarView({
 
   function movePeriod(dir: -1 | 1) {
     if (viewMode === 'week') {
-      setCursorYmd(addDaysYmd(cursorYmd, dir * 7));
+      setCursorYmd((prev) => addDaysYmd(prev, dir * 7));
       return;
     }
-    const nextMonth = new Date(Date.UTC(year, month - 1 + dir, 1));
-    setCursorYmd(nextMonth.toISOString().slice(0, 10));
+    setCursorYmd((prev) => {
+      const y = Number(prev.slice(0, 4));
+      const m = Number(prev.slice(5, 7));
+      return new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10);
+    });
+  }
+
+  function onTouchStart(e: TouchEvent<HTMLDivElement>) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchDeltaXRef.current = 0;
+    isSwipingRef.current = false;
+    setIsDragging(false);
+  }
+
+  function onTouchMove(e: TouchEvent<HTMLDivElement>) {
+    const start = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    if (!isSwipingRef.current) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+        touchStartRef.current = null;
+        return;
+      }
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        isSwipingRef.current = true;
+        setIsDragging(true);
+      } else {
+        return;
+      }
+    }
+
+    touchDeltaXRef.current = dx;
+    const clamped = Math.max(-96, Math.min(96, dx * 0.45));
+    setDragOffsetX(clamped);
+  }
+
+  function onTouchEnd() {
+    const dx = touchDeltaXRef.current;
+    const wasSwiping = isSwipingRef.current;
+    touchStartRef.current = null;
+    touchDeltaXRef.current = 0;
+    isSwipingRef.current = false;
+    setIsDragging(false);
+    setDragOffsetX(0);
+
+    if (wasSwiping) {
+      suppressClickUntilRef.current = Date.now() + 250;
+      if (dx <= -45) {
+        movePeriod(1);
+      } else if (dx >= 45) {
+        movePeriod(-1);
+      }
+    }
   }
 
   const selectedEvents = eventsByDay.get(selectedYmd) ?? [];
 
   return (
     <div className="space-y-4">
-      <GlassCard className="space-y-4 p-3 sm:p-5">
+      <GlassCard className="space-y-4 overflow-hidden p-3 sm:p-5">
         {/* カレンダーヘッダー */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -151,33 +214,49 @@ export function EventCalendarView({
           </div>
         </div>
 
-        {/* 曜日ヘッダー */}
-        <div className="grid grid-cols-7 gap-1 text-center text-xs font-black">
-          {WEEKDAYS.map((w, idx) => (
-            <div
-              key={w}
-              className={`py-1 ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-sky-600' : 'text-slate-600'}`}
-            >
-              {w}
-            </div>
-          ))}
-        </div>
+        {/* スワイプ領域（曜日ヘッダー＋日付グリッド） */}
+        <div
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+          style={{
+            transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+          }}
+          className={`touch-pan-y select-none space-y-1 motion-reduce:transform-none ${
+            isDragging ? '' : 'transition-transform duration-200 ease-out motion-reduce:transition-none'
+          }`}
+        >
+          {/* 曜日ヘッダー */}
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-black">
+            {WEEKDAYS.map((w, idx) => (
+              <div
+                key={w}
+                className={`py-1 ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-sky-600' : 'text-slate-600'}`}
+              >
+                {w}
+              </div>
+            ))}
+          </div>
 
-        {/* 日付グリッド */}
-        <div className="grid grid-cols-7 gap-1">
-          {cells.map(({ ymd, inMonth }) => {
-            const dayEvents = eventsByDay.get(ymd) ?? [];
-            const dayNum = Number(ymd.slice(8, 10));
-            const isSelected = ymd === selectedYmd;
-            const isToday = ymd === todayYmd;
-            const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+          {/* 日付グリッド */}
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map(({ ymd, inMonth }) => {
+              const dayEvents = eventsByDay.get(ymd) ?? [];
+              const dayNum = Number(ymd.slice(8, 10));
+              const isSelected = ymd === selectedYmd;
+              const isToday = ymd === todayYmd;
+              const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
 
-            return (
-              <button
-                key={ymd}
-                type="button"
-                onClick={() => setSelectedYmd(ymd)}
-                className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
+              return (
+                <button
+                  key={ymd}
+                  type="button"
+                  onClick={() => {
+                    if (Date.now() < suppressClickUntilRef.current) return;
+                    setSelectedYmd(ymd);
+                  }}
+                  className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
                   isSelected
                     ? 'border-slate-900 bg-slate-900 text-white shadow-md'
                     : isToday
@@ -232,6 +311,7 @@ export function EventCalendarView({
               </button>
             );
           })}
+          </div>
         </div>
       </GlassCard>
 
