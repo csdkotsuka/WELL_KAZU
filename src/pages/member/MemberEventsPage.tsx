@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
 import type { EventSummary } from '../../../shared/types';
 import { EventCalendarView } from '../../components/EventCalendarView';
+import { EventStatusBadge, FlyerModal } from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
@@ -13,6 +14,7 @@ export function MemberEventsPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [flyerModal, setFlyerModal] = useState<{ title: string; url: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -140,16 +142,32 @@ export function MemberEventsPage() {
       ) : (
         events.map((ev) => (
           <GlassCard key={ev.id} className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            {ev.hasFlyer && (
+              <button
+                type="button"
+                onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
+                className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
+              >
+                <img
+                  src={`/api/events/${ev.id}/flyer`}
+                  alt={`${ev.title} フライヤー`}
+                  className="max-h-60 w-full object-contain"
+                />
+              </button>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 text-sm font-extrabold text-sky-900">
                 <Calendar className="h-4 w-4" />
                 {formatDateTimeJst(ev.startAt)}
               </span>
-              {ev.myStatus && ev.myStatus !== 'cancelled' && (
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
-                  {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
-                </span>
-              )}
+              <div className="flex items-center gap-1.5">
+                <EventStatusBadge status={ev.status} />
+                {ev.myStatus && ev.myStatus !== 'cancelled' && (
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
+                    {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
+                  </span>
+                )}
+              </div>
             </div>
 
             <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
@@ -169,6 +187,13 @@ export function MemberEventsPage() {
           </GlassCard>
         ))
       )}
+
+      <FlyerModal
+        open={Boolean(flyerModal)}
+        title={flyerModal?.title ?? ''}
+        imageUrl={flyerModal?.url ?? null}
+        onClose={() => setFlyerModal(null)}
+      />
     </div>
   );
 }

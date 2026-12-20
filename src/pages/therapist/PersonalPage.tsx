@@ -1,7 +1,9 @@
 import { CalendarPlus, Camera, MapPin, Pencil, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { roundTo10Min } from '../../../shared/constants';
 import type { EventSummary, MemberListItem } from '../../../shared/types';
+import { EventStatusBadge, TimeSelect10Min, VenueInputField } from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
@@ -14,6 +16,7 @@ function toJstParts(iso: string): { date: string; time: string } {
 export function PersonalPage() {
   const [sessions, setSessions] = useState<EventSummary[]>([]);
   const [members, setMembers] = useState<MemberListItem[]>([]);
+  const [pastVenues, setPastVenues] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -38,12 +41,14 @@ export function PersonalPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [evs, mems] = await Promise.all([
+      const [evs, mems, venues] = await Promise.all([
         api.get<EventSummary[]>('/events?type=personal'),
         api.get<MemberListItem[]>('/members'),
+        api.get<string[]>('/events/venues').catch(() => [] as string[]),
       ]);
       setSessions(evs);
       setMembers(mems);
+      setPastVenues(venues);
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     } finally {
@@ -75,8 +80,8 @@ export function PersonalPage() {
     setMemberId('');
     setVenue(ev.venue ?? '');
     setDate(s.date);
-    setStartTime(s.time);
-    setEndTime(e.time);
+    setStartTime(roundTo10Min(s.time));
+    setEndTime(roundTo10Min(e.time));
     setDescription(ev.description ?? '');
     setModalOpen(true);
   }
@@ -165,10 +170,13 @@ export function PersonalPage() {
           {sessions.map((ev) => (
             <GlassCard key={ev.id} className="flex flex-col justify-between space-y-3">
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-extrabold text-violet-950">
-                    {formatDateTimeJst(ev.startAt)}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-extrabold text-violet-950">
+                      {formatDateTimeJst(ev.startAt)}
+                    </span>
+                    <EventStatusBadge status={ev.status} />
+                  </div>
                   <button
                     type="button"
                     onClick={() => openEdit(ev)}
@@ -257,8 +265,8 @@ export function PersonalPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="col-span-2 min-w-0 sm:col-span-1">
+          <div className="space-y-3">
+            <div className="min-w-0">
               <label htmlFor="pt-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                 日付
               </label>
@@ -268,47 +276,15 @@ export function PersonalPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
               />
             </div>
-            <div className="min-w-0">
-              <label htmlFor="pt-start" className="mb-1 block text-xs font-extrabold text-slate-800">
-                開始
-              </label>
-              <input
-                id="pt-start"
-                type="time"
-                required
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
-              />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="pt-end" className="mb-1 block text-xs font-extrabold text-slate-800">
-                終了
-              </label>
-              <input
-                id="pt-end"
-                type="time"
-                required
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <TimeSelect10Min id="pt-start" label="開始時間" value={startTime} onChange={setStartTime} />
+              <TimeSelect10Min id="pt-end" label="終了時間" value={endTime} onChange={setEndTime} />
             </div>
           </div>
-          <div>
-            <label htmlFor="pt-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
-              場所
-            </label>
-            <input
-              id="pt-venue"
-              value={venue}
-              onChange={(e) => setVenue(e.target.value)}
-              className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-            />
-          </div>
+          <VenueInputField id="pt-venue" value={venue} onChange={setVenue} pastVenues={pastVenues} />
           <div>
             <label htmlFor="pt-desc" className="mb-1 block text-xs font-extrabold text-slate-800">
               メモ

@@ -3,6 +3,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { EventSummary } from '../../../shared/types';
 import { EventCalendarView } from '../../components/EventCalendarView';
+import {
+  EventStatusBadge,
+  FlyerImagePicker,
+  FlyerModal,
+  TimeSelect10Min,
+  uploadEventFlyer,
+  VenueInputField,
+} from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
@@ -10,24 +18,33 @@ import { formatDateTimeJst } from '../../lib/format';
 export function EventsPage() {
   const nav = useNavigate();
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [pastVenues, setPastVenues] = useState<string[]>([]);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [flyerModal, setFlyerModal] = useState<{ title: string; url: string } | null>(null);
 
   // 新規作成モーダル
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [venue, setVenue] = useState('松山市 みどり公民館 2F ホール');
+  const [venue, setVenue] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('11:30');
   const [capacity, setCapacity] = useState(20);
   const [description, setDescription] = useState('');
+  const [flyerFile, setFlyerFile] = useState<File | null>(null);
+  const [flyerPreview, setFlyerPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setEvents(await api.get<EventSummary[]>('/events?type=group'));
+      const [evs, venues] = await Promise.all([
+        api.get<EventSummary[]>('/events?type=group'),
+        api.get<string[]>('/events/venues').catch(() => [] as string[]),
+      ]);
+      setEvents(evs);
+      setPastVenues(venues);
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     } finally {
@@ -50,15 +67,35 @@ export function EventsPage() {
     void load().then(() => syncWithGoogle());
   }, [load, syncWithGoogle]);
 
+  useEffect(() => {
+    return () => {
+      if (flyerPreview) URL.revokeObjectURL(flyerPreview);
+    };
+  }, [flyerPreview]);
+
   function openNew() {
     setTitle('');
-    setVenue('松山市 みどり公民館 2F ホール');
+    setVenue(pastVenues[0] ?? '松山市 みどり公民館 2F ホール');
     setDate(new Date().toISOString().slice(0, 10));
     setStartTime('10:00');
     setEndTime('11:30');
     setCapacity(20);
     setDescription('');
+    setFlyerFile(null);
+    setFlyerPreview(null);
     setModalOpen(true);
+  }
+
+  function handleSelectFlyer(file: File) {
+    if (flyerPreview) URL.revokeObjectURL(flyerPreview);
+    setFlyerFile(file);
+    setFlyerPreview(URL.createObjectURL(file));
+  }
+
+  function handleRemoveFlyer() {
+    if (flyerPreview) URL.revokeObjectURL(flyerPreview);
+    setFlyerFile(null);
+    setFlyerPreview(null);
   }
 
   async function onSubmit(e: FormEvent) {
@@ -75,8 +112,12 @@ export function EventsPage() {
         capacity,
         description,
       };
-      await api.post('/events', payload);
+      const created = await api.post<{ id: string }>('/events', payload);
+      if (flyerFile) {
+        await uploadEventFlyer(created.id, flyerFile);
+      }
       setModalOpen(false);
+      handleRemoveFlyer();
       await load();
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '保存に失敗しました');
@@ -147,9 +188,25 @@ export function EventsPage() {
           {events.map((ev) => (
             <GlassCard key={ev.id} className="flex flex-col justify-between space-y-3">
               <div className="space-y-2">
-                <span className="inline-block rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-950">
-                  {formatDateTimeJst(ev.startAt)}
-                </span>
+                {ev.hasFlyer && (
+                  <button
+                    type="button"
+                    onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
+                    className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
+                  >
+                    <img
+                      src={`/api/events/${ev.id}/flyer`}
+                      alt={`${ev.title} フライヤー`}
+                      className="h-40 w-full object-cover"
+                    />
+                  </button>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-block rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-950">
+                    {formatDateTimeJst(ev.startAt)}
+                  </span>
+                  <EventStatusBadge status={ev.status} />
+                </div>
                 <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
                 {ev.venue && (
                   <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
@@ -185,8 +242,9 @@ export function EventsPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="col-span-2 min-w-0 sm:col-span-1">
+
+          <div className="space-y-2.5">
+            <div className="min-w-0">
               <label htmlFor="ev-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                 開催日
               </label>
@@ -196,63 +254,32 @@ export function EventsPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
               />
             </div>
-            <div className="min-w-0">
-              <label htmlFor="ev-start" className="mb-1 block text-xs font-extrabold text-slate-800">
-                開始
-              </label>
-              <input
-                id="ev-start"
-                type="time"
-                required
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
-              />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="ev-end" className="mb-1 block text-xs font-extrabold text-slate-800">
-                終了
-              </label>
-              <input
-                id="ev-end"
-                type="time"
-                required
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <TimeSelect10Min id="ev-start" label="開始（10分単位）" value={startTime} onChange={setStartTime} />
+              <TimeSelect10Min id="ev-end" label="終了（10分単位）" value={endTime} onChange={setEndTime} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="min-w-0 sm:col-span-2">
-              <label htmlFor="ev-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
-                会場
-              </label>
-              <input
-                id="ev-venue"
-                value={venue}
-                onChange={(e) => setVenue(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-              />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
-                定員
-              </label>
-              <input
-                id="ev-cap"
-                type="number"
-                min={1}
-                max={200}
-                value={capacity}
-                onChange={(e) => setCapacity(Number(e.target.value))}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-              />
-            </div>
+
+          <VenueInputField id="ev-venue" value={venue} onChange={setVenue} pastVenues={pastVenues} />
+
+          <div className="min-w-0">
+            <label htmlFor="ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
+              定員
+            </label>
+            <input
+              id="ev-cap"
+              type="number"
+              min={1}
+              max={200}
+              value={capacity}
+              onChange={(e) => setCapacity(Number(e.target.value))}
+              className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+            />
           </div>
+
           <div>
             <label htmlFor="ev-desc" className="mb-1 block text-xs font-extrabold text-slate-800">
               内容メモ
@@ -265,11 +292,29 @@ export function EventsPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
             />
           </div>
+
+          <FlyerImagePicker
+            previewUrl={flyerPreview}
+            onSelectFile={handleSelectFlyer}
+            onRemove={handleRemoveFlyer}
+          />
+
+          <p className="text-xs font-bold text-slate-600">
+            ※状態は開始時間までは「予定」、開催時間内は「実施中」、終了時間以降は「完了」に自動で切り替わります。
+          </p>
+
           <Btn type="submit" disabled={busy} className="w-full">
             {busy ? '保存中…' : 'イベントを作成'}
           </Btn>
         </form>
       </Modal>
+
+      <FlyerModal
+        open={Boolean(flyerModal)}
+        title={flyerModal?.title ?? ''}
+        imageUrl={flyerModal?.url ?? null}
+        onClose={() => setFlyerModal(null)}
+      />
     </div>
   );
 }

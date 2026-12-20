@@ -57,6 +57,7 @@ export interface EventSummary {
   myStatus: ParticipantStatus | null;
   primaryMemberId: string | null;
   primaryMemberName: string | null;
+  hasFlyer: boolean;
 }
 
 export interface EventDetail extends EventSummary {

@@ -14,17 +14,23 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { findRiskTag, PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
+import { computeEventStatus, findRiskTag, PARTICIPANT_STATUS_LABEL, roundTo10Min } from '../../../shared/constants';
 import type {
   BroadcastPreviewItem,
   EventDetail,
-  EventStatus,
   Exercise,
   MemberListItem,
   Participant,
   ParticipantStatus,
   RiskGroup,
 } from '../../../shared/types';
+import {
+  EventStatusBadge,
+  FlyerImagePicker,
+  TimeSelect10Min,
+  uploadEventFlyer,
+  VenueInputField,
+} from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateTimeJst } from '../../lib/format';
@@ -35,7 +41,7 @@ function isoToJstParts(iso: string): { date: string; time: string } {
   const jst = new Date(d.getTime() + 9 * 3600_000);
   return {
     date: jst.toISOString().slice(0, 10),
-    time: jst.toISOString().slice(11, 16),
+    time: roundTo10Min(jst.toISOString().slice(11, 16)),
   };
 }
 
@@ -43,6 +49,7 @@ export function EventDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const [ev, setEv] = useState<EventDetail | null>(null);
+  const [pastVenues, setPastVenues] = useState<string[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [groups, setGroups] = useState<RiskGroup[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -61,9 +68,10 @@ export function EventDetailPage() {
   const [editEndTime, setEditEndTime] = useState('11:30');
   const [editVenue, setEditVenue] = useState('');
   const [editCapacity, setEditCapacity] = useState(20);
-  const [editStatus, setEditStatus] = useState<EventStatus>('scheduled');
+  const [editCancelled, setEditCancelled] = useState(false);
   const [editDesc, setEditDesc] = useState('');
   const [editSaved, setEditSaved] = useState(false);
+  const [flyerVersion, setFlyerVersion] = useState(0);
 
   // 復習メニュー配信
   const [menuTitle, setMenuTitle] = useState('本日の復習メニュー');
@@ -77,14 +85,16 @@ export function EventDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, parts, grps, exs, mems] = await Promise.all([
+      const [detail, parts, grps, exs, mems, venues] = await Promise.all([
         api.get<EventDetail>(`/events/${id}`),
         api.get<Participant[]>(`/events/${id}/participants`),
         api.get<RiskGroup[]>(`/events/${id}/risk-groups`),
         api.get<Exercise[]>('/exercises'),
         api.get<MemberListItem[]>('/members'),
+        api.get<string[]>('/events/venues').catch(() => [] as string[]),
       ]);
       setEv(detail);
+      setPastVenues(venues);
       setParticipants(parts);
       setGroups(grps);
       setExercises(exs);
@@ -99,7 +109,7 @@ export function EventDetailPage() {
       setEditEndTime(e.time);
       setEditVenue(detail.venue ?? '');
       setEditCapacity(detail.capacity);
-      setEditStatus(detail.status);
+      setEditCancelled(detail.status === 'cancelled');
       setEditDesc(detail.description ?? '');
 
       if (detail.reviewPrescription) {
@@ -122,19 +132,52 @@ export function EventDetailPage() {
     setErr(null);
     setEditSaved(false);
     try {
+      const startAt = `${editDate}T${editStartTime}:00+09:00`;
+      const endAt = `${editDate}T${editEndTime}:00+09:00`;
+      const status = computeEventStatus(editCancelled ? 'cancelled' : 'scheduled', startAt, endAt);
       await api.patch(`/events/${id}`, {
         title: editTitle.trim(),
         venue: editVenue.trim(),
         description: editDesc.trim(),
-        startAt: `${editDate}T${editStartTime}:00+09:00`,
-        endAt: `${editDate}T${editEndTime}:00+09:00`,
+        startAt,
+        endAt,
         capacity: Number(editCapacity) || 20,
-        status: editStatus,
+        status,
       });
       setEditSaved(true);
       await load();
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '更新に失敗しました');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onUploadFlyer(file: File) {
+    if (!id) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await uploadEventFlyer(id, file);
+      setFlyerVersion((v) => v + 1);
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : 'フライヤーの登録に失敗しました');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeleteFlyer() {
+    if (!id) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.del(`/events/${id}/flyer`);
+      setFlyerVersion((v) => v + 1);
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : 'フライヤーの削除に失敗しました');
     } finally {
       setBusy(false);
     }
@@ -625,10 +668,13 @@ export function EventDetailPage() {
       {tab === 'edit' && (
         <GlassCard>
           <form onSubmit={(e) => void saveEventInfo(e)} className="space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-              <Pencil className="h-5 w-5 text-sky-700" />
-              イベント情報の編集
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                <Pencil className="h-5 w-5 text-sky-700" />
+                イベント情報の編集
+              </h2>
+              <EventStatusBadge status={ev.status} />
+            </div>
 
             <div>
               <label htmlFor="ed-ev-title" className="mb-1 block text-sm font-extrabold text-slate-800">
@@ -643,8 +689,8 @@ export function EventDetailPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <div className="col-span-2 min-w-0 sm:col-span-1">
+            <div className="space-y-2.5">
+              <div className="min-w-0">
                 <label htmlFor="ed-ev-date" className="mb-1 block text-xs font-extrabold text-slate-800">
                   開催日
                 </label>
@@ -654,49 +700,28 @@ export function EventDetailPage() {
                   required
                   value={editDate}
                   onChange={(e) => setEditDate(e.target.value)}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
                 />
               </div>
-              <div className="min-w-0">
-                <label htmlFor="ed-ev-start" className="mb-1 block text-xs font-extrabold text-slate-800">
-                  開始
-                </label>
-                <input
+              <div className="grid grid-cols-2 gap-3">
+                <TimeSelect10Min
                   id="ed-ev-start"
-                  type="time"
-                  required
+                  label="開始（10分単位）"
                   value={editStartTime}
-                  onChange={(e) => setEditStartTime(e.target.value)}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                  onChange={setEditStartTime}
                 />
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="ed-ev-end" className="mb-1 block text-xs font-extrabold text-slate-800">
-                  終了
-                </label>
-                <input
+                <TimeSelect10Min
                   id="ed-ev-end"
-                  type="time"
-                  required
+                  label="終了（10分単位）"
                   value={editEndTime}
-                  onChange={(e) => setEditEndTime(e.target.value)}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900"
+                  onChange={setEditEndTime}
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="min-w-0">
-                <label htmlFor="ed-ev-venue" className="mb-1 block text-xs font-extrabold text-slate-800">
-                  会場
-                </label>
-                <input
-                  id="ed-ev-venue"
-                  value={editVenue}
-                  onChange={(e) => setEditVenue(e.target.value)}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-                />
-              </div>
+            <VenueInputField id="ed-ev-venue" value={editVenue} onChange={setEditVenue} pastVenues={pastVenues} />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0">
                 <label htmlFor="ed-ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
                   定員
@@ -711,21 +736,16 @@ export function EventDetailPage() {
                   className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
                 />
               </div>
-              <div className="min-w-0">
-                <label htmlFor="ed-ev-status" className="mb-1 block text-xs font-extrabold text-slate-800">
-                  状態
+              <div className="flex items-end">
+                <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2 text-sm font-extrabold text-slate-900">
+                  <input
+                    type="checkbox"
+                    checked={editCancelled}
+                    onChange={(e) => setEditCancelled(e.target.checked)}
+                    className="h-5 w-5 accent-rose-600"
+                  />
+                  <span>このイベントを中止にする</span>
                 </label>
-                <select
-                  id="ed-ev-status"
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as EventStatus)}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-                >
-                  <option value="scheduled">予定</option>
-                  <option value="ongoing">実施中</option>
-                  <option value="completed">完了</option>
-                  <option value="cancelled">中止</option>
-                </select>
               </div>
             </div>
 
@@ -741,6 +761,16 @@ export function EventDetailPage() {
                 className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
+
+            <FlyerImagePicker
+              previewUrl={ev.hasFlyer ? `/api/events/${ev.id}/flyer?v=${flyerVersion}` : null}
+              onSelectFile={(f) => void onUploadFlyer(f)}
+              onRemove={() => void onDeleteFlyer()}
+            />
+
+            <p className="text-xs font-bold text-slate-600">
+              ※状態は開始時間までは「予定」、開催時間内は「実施中」、終了時間以降は「完了」に自動で切り替わります。
+            </p>
 
             <Btn type="submit" disabled={busy} className="w-full">
               {busy ? '保存中…' : 'イベント情報を保存する'}

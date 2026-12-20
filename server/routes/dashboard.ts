@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import type { DashboardData, EventSummary, ParticipantStatus } from '../../shared/types';
+import { computeEventStatus } from '../../shared/constants';
 import { requireTherapist } from '../lib/auth';
 import { addDays, jstDate } from '../lib/util';
 import { getModelName, isAiConfigured } from '../services/ai';
@@ -31,12 +32,13 @@ const mapEv = (r: EventRow): EventSummary => ({
   startAt: r.start_at,
   endAt: r.end_at,
   capacity: r.capacity,
-  status: r.status,
+  status: computeEventStatus(r.status, r.start_at, r.end_at),
   reservedCount: r.reserved_count,
   attendedCount: r.attended_count,
   myStatus: r.my_status,
   primaryMemberId: null,
   primaryMemberName: null,
+  hasFlyer: false,
 });
 
 dashboardRoutes.get('/dashboard', requireTherapist, async (c) => {

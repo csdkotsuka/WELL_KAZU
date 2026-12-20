@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
-import { RISK_TAG_CODES, RISK_TAGS, type RiskTagCode } from '../../shared/constants';
+import { computeEventStatus, RISK_TAG_CODES, RISK_TAGS, type RiskTagCode } from '../../shared/constants';
 import { addParticipantSchema, eventInputSchema, participantUpdateSchema, reviewMenuSchema } from '../../shared/schemas';
 import type { BroadcastPreviewItem, EventDetail, EventSummary, Participant, ParticipantStatus, RiskGroup } from '../../shared/types';
 import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
@@ -17,6 +17,11 @@ import {
 export const eventRoutes = new Hono<AppEnv>();
 
 const riskTagArray = z.array(z.enum(RISK_TAG_CODES));
+
+const flyerUploadSchema = z.object({
+  mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  dataBase64: z.string().min(1).max(2_200_000),
+});
 
 interface EventRow {
   id: string;
@@ -35,6 +40,7 @@ interface EventRow {
   my_status: ParticipantStatus | null;
   primary_member_id: string | null;
   primary_member_name: string | null;
+  has_flyer: number;
 }
 
 function mapEventSummary(r: EventRow): EventSummary {
@@ -47,12 +53,13 @@ function mapEventSummary(r: EventRow): EventSummary {
     startAt: r.start_at,
     endAt: r.end_at,
     capacity: r.capacity,
-    status: r.status,
+    status: computeEventStatus(r.status, r.start_at, r.end_at),
     reservedCount: r.reserved_count,
     attendedCount: r.attended_count,
     myStatus: r.my_status,
     primaryMemberId: r.primary_member_id,
     primaryMemberName: r.primary_member_name,
+    hasFlyer: Boolean(r.has_flyer),
   };
 }
 
@@ -77,7 +84,8 @@ eventRoutes.get('/events', requireAuth, async (c) => {
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
       (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status,
       (SELECT ep.member_id FROM event_participants ep WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_id,
-      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name
+      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name,
+      EXISTS(SELECT 1 FROM event_flyers ef WHERE ef.event_id = e.id) as has_flyer
      FROM events e
      ${whereSql}
      ORDER BY e.start_at DESC`,
@@ -88,12 +96,24 @@ eventRoutes.get('/events', requireAuth, async (c) => {
   return c.json({ data: rows.results.map(mapEventSummary) });
 });
 
+eventRoutes.get('/events/venues', requireTherapist, async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT venue, MAX(start_at) as last_used
+     FROM events
+     WHERE venue IS NOT NULL AND TRIM(venue) != ''
+     GROUP BY TRIM(venue)
+     ORDER BY last_used DESC`,
+  ).all<{ venue: string; last_used: string }>();
+  return c.json({ data: rows.results.map((r) => r.venue.trim()) });
+});
+
 eventRoutes.post('/events', requireTherapist, async (c) => {
   const user = c.get('user');
   const body = await parseBody(c, eventInputSchema);
   const id = uid();
   const token = randomToken(16);
   const now = nowIso();
+  const computedStatus = computeEventStatus(body.status ?? 'scheduled', body.startAt, body.endAt);
 
   let googleEventId: string | null = null;
   if (body.type === 'group') {
@@ -125,7 +145,7 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
       body.startAt,
       body.endAt,
       body.capacity,
-      body.status ?? 'scheduled',
+      computedStatus,
       token,
       googleEventId,
       now,
@@ -149,6 +169,52 @@ eventRoutes.post('/events/sync-calendar', requireAuth, async (c) => {
   return c.json({ data: { ...result, configured: true } });
 });
 
+eventRoutes.get('/events/:id/flyer', async (c) => {
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare('SELECT mime, data_base64 FROM event_flyers WHERE event_id = ?')
+    .bind(id)
+    .first<{ mime: string; data_base64: string }>();
+  if (!row) fail(404, 'not_found', 'フライヤーが見つかりません');
+
+  const bin = atob(row.data_base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Response(bytes, {
+    headers: {
+      'Content-Type': row.mime,
+      'Cache-Control': 'no-cache',
+    },
+  });
+});
+
+eventRoutes.put('/events/:id/flyer', requireTherapist, async (c) => {
+  const id = c.req.param('id');
+  const body = await parseBody(c, flyerUploadSchema);
+  const exists = await c.env.DB.prepare('SELECT id FROM events WHERE id = ?').bind(id).first<{ id: string }>();
+  if (!exists) fail(404, 'not_found', 'イベントが見つかりません');
+
+  const approxSize = Math.floor((body.dataBase64.length * 3) / 4);
+  if (approxSize > 1_600_000) fail(400, 'too_large', '画像サイズが大きすぎます（1.5MB以下にしてください）');
+
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO event_flyers (event_id, mime, data_base64, size, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(event_id) DO UPDATE SET mime = excluded.mime, data_base64 = excluded.data_base64, size = excluded.size, updated_at = excluded.updated_at`,
+  )
+    .bind(id, body.mime, body.dataBase64, approxSize, now)
+    .run();
+  return c.json({ data: { hasFlyer: true, updatedAt: now } });
+});
+
+eventRoutes.delete('/events/:id/flyer', requireTherapist, async (c) => {
+  const id = c.req.param('id');
+  await c.env.DB.prepare('DELETE FROM event_flyers WHERE event_id = ?').bind(id).run();
+  return c.json({ data: { hasFlyer: false } });
+});
+
 eventRoutes.get('/events/:id', requireAuth, async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
@@ -158,7 +224,8 @@ eventRoutes.get('/events/:id', requireAuth, async (c) => {
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
       (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status,
       (SELECT ep.member_id FROM event_participants ep WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_id,
-      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name
+      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name,
+      EXISTS(SELECT 1 FROM event_flyers ef WHERE ef.event_id = e.id) as has_flyer
      FROM events e WHERE e.id = ?`,
   )
     .bind(user.id, id)

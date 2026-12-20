@@ -94,6 +94,51 @@ export const POSTURE_METRIC_LABEL: Record<PostureMetric, string> = {
 };
 
 export const EVENT_TYPE_LABEL = { group: '集団体操', personal: 'パーソナル' } as const;
+export const EVENT_STATUS_LABEL = {
+  scheduled: '予定',
+  ongoing: '実施中',
+  completed: '完了',
+  cancelled: '中止',
+} as const;
+
+/**
+ * 開催日時と現在時刻からイベントの状態を自動判定する。
+ * cancelled（中止）の場合はそのまま cancelled を返す。
+ */
+export function computeEventStatus(
+  rawStatus: 'scheduled' | 'ongoing' | 'completed' | 'cancelled',
+  startAt: string,
+  endAt: string,
+  nowMs: number = Date.now(),
+): 'scheduled' | 'ongoing' | 'completed' | 'cancelled' {
+  if (rawStatus === 'cancelled') return 'cancelled';
+  const startMs = new Date(startAt).getTime();
+  const endMs = new Date(endAt).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return rawStatus;
+  if (nowMs < startMs) return 'scheduled';
+  if (nowMs <= endMs) return 'ongoing';
+  return 'completed';
+}
+
+/** 10分単位の時刻選択肢（00:00〜23:50） */
+export const TIME_OPTIONS_10MIN: readonly string[] = Array.from({ length: 24 * 6 }, (_, i) => {
+  const h = Math.floor(i / 6);
+  const m = (i % 6) * 10;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+});
+
+/** 任意の HH:MM を最も近い10分単位に丸める */
+export function roundTo10Min(hhmm: string): string {
+  const [hs, ms] = hhmm.split(':');
+  const h = Number(hs);
+  const m = Number(ms);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '10:00';
+  const rounded = Math.round(m / 10) * 10;
+  const finalH = rounded === 60 ? (h + 1) % 24 : h % 24;
+  const finalM = rounded === 60 ? 0 : rounded;
+  return `${String(finalH).padStart(2, '0')}:${String(finalM).padStart(2, '0')}`;
+}
+
 export const PARTICIPANT_STATUS_LABEL = {
   reserved: '予約済み',
   waitlisted: 'キャンセル待ち',

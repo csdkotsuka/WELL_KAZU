@@ -204,6 +204,7 @@ prescriptionRoutes.get('/me/today', requireMember, async (c) => {
         myStatus: nextEv.my_status,
         primaryMemberId: null,
         primaryMemberName: null,
+        hasFlyer: false,
       }
     : null;
 
