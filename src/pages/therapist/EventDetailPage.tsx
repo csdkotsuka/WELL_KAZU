@@ -761,9 +761,6 @@ export function EventDetailPage() {
         <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-5">
           <QRCodeSVG value={checkinUrl} size={240} level="M" />
         </div>
-        <p className="text-sm font-bold text-slate-700">
-          参加者のスマホカメラで読み取ると、初回はID発行、2回目以降は自動ログイン＋出席登録ができます。
-        </p>
         <div className="mt-4 rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
           <a href={checkinUrl} target="_blank" rel="noreferrer" className="underline">
             {checkinUrl}
