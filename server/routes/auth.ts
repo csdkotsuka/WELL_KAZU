@@ -1,6 +1,14 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
-import { qrLinkSchema, qrRegisterSchema, quickLoginSchema, relinkSchema, therapistLoginSchema, updateMeSchema } from '../../shared/schemas';
+import {
+  qrCheckinExistingSchema,
+  qrLinkSchema,
+  qrRegisterSchema,
+  quickLoginSchema,
+  relinkSchema,
+  therapistLoginSchema,
+  updateMeSchema,
+} from '../../shared/schemas';
 import type { ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
 import {
   clearAuthCookies,
@@ -143,7 +151,7 @@ authRoutes.post('/auth/qr/register', async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare(
       "INSERT INTO users (id, role, member_code, name, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, 'large', ?, ?)",
-    ).bind(memberId, memberCode, body.name, nickname, body.birthDate, now, now),
+    ).bind(memberId, memberCode, body.name, nickname, body.birthDate || null, now, now),
     c.env.DB.prepare('INSERT INTO member_profiles (user_id, therapist_id) VALUES (?, ?)').bind(memberId, ev.therapist_id),
     c.env.DB.prepare(
       "INSERT INTO event_participants (event_id, member_id, status, reserved_at, checked_in_at, checkin_method) VALUES (?, ?, 'attended', ?, ?, 'qr')",
@@ -154,6 +162,36 @@ authRoutes.post('/auth/qr/register', async (c) => {
   await issueSessionCookie(c, { id: memberId, role: 'member' });
   const me = await getMe(c.env.DB, memberId);
   return c.json({ data: me }, 201);
+});
+
+// 会場QRから登録済み参加者がワンタップで端末連携＋出席登録
+authRoutes.post('/auth/qr/checkin-existing', async (c) => {
+  const body = await parseBody(c, qrCheckinExistingSchema);
+  const ev = await c.env.DB.prepare(
+    "SELECT id, title FROM events WHERE checkin_token = ? AND status != 'cancelled'",
+  )
+    .bind(body.eventToken)
+    .first<{ id: string; title: string }>();
+  if (!ev) fail(404, 'not_found', '有効なイベントQRコードが見つかりません');
+
+  const member = await c.env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'member'")
+    .bind(body.memberId)
+    .first<{ id: string }>();
+  if (!member) fail(404, 'not_found', '参加者が見つかりません');
+
+  const now = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO event_participants (event_id, member_id, status, reserved_at, checked_in_at, checkin_method)
+     VALUES (?, ?, 'attended', ?, ?, 'qr')
+     ON CONFLICT(event_id, member_id) DO UPDATE SET status = 'attended', checked_in_at = COALESCE(checked_in_at, ?), checkin_method = 'qr'`,
+  )
+    .bind(ev.id, member.id, now, now, now)
+    .run();
+
+  await issueDeviceCookie(c, member.id);
+  await issueSessionCookie(c, { id: member.id, role: 'member' });
+  const me = await getMe(c.env.DB, member.id);
+  return c.json({ data: { me, title: ev.title } });
 });
 
 // 個人招待/再連携QRでの端末連携

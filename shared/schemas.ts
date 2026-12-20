@@ -14,7 +14,12 @@ export const qrRegisterSchema = z.object({
   eventToken: z.string().min(8),
   name: z.string().trim().min(1, 'お名前を入力してください').max(40),
   nickname: z.string().trim().max(20).optional(),
-  birthDate: isoDate,
+  birthDate: z.union([isoDate, z.literal(''), z.null()]).optional(),
+});
+
+export const qrCheckinExistingSchema = z.object({
+  eventToken: z.string().min(8),
+  memberId: z.string().min(1),
 });
 
 export const qrLinkSchema = z.object({ inviteCode: z.string().min(6) });
