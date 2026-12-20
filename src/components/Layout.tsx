@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  RefreshCw,
   Settings,
   Sparkles,
   User,
@@ -17,22 +16,15 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/authContext';
-import { refreshPwaApp } from '../lib/pwa';
 
 export function TherapistLayout() {
   const { me, refresh, logout } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     void refresh();
   }, [pathname, refresh]);
-
-  async function onRefreshApp() {
-    setUpdating(true);
-    await refreshPwaApp();
-  }
 
   const mainNav = [
     { to: '/t', label: '管理者', icon: LayoutDashboard, end: true },
@@ -150,15 +142,6 @@ export function TherapistLayout() {
               <p className="text-sm font-bold text-slate-700">ログイン中：{me?.name}</p>
               <button
                 type="button"
-                onClick={() => void onRefreshApp()}
-                disabled={updating}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-base font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
-              >
-                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
-                {updating ? '更新中…' : 'アプリを更新'}
-              </button>
-              <button
-                type="button"
                 onClick={() => void logout()}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white text-base font-extrabold text-slate-900"
               >
@@ -208,22 +191,16 @@ export function MemberLayout() {
   const { me, refresh } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     void refresh();
   }, [pathname, refresh]);
 
-  async function onRefreshApp() {
-    setUpdating(true);
-    await refreshPwaApp();
-  }
-
   const tabs = [
     { to: '/m', label: '今日', icon: ClipboardList, end: true },
     { to: '/m/events', label: '予約', icon: Calendar, end: false },
     { to: '/m/community', label: '仲間', icon: HeartHandshake, end: false },
-    { to: '/m/posture', label: '姿勢', icon: Sparkles, end: false },
+    ...(me?.hasPersonal ? [{ to: '/m/posture', label: '姿勢', icon: Sparkles, end: false }] : []),
     { to: '/m/me', label: 'マイページ', icon: User, end: false },
   ];
 
@@ -312,18 +289,6 @@ export function MemberLayout() {
                   );
                 })}
               </nav>
-            </div>
-
-            <div className="border-t border-slate-200 pt-4">
-              <button
-                type="button"
-                onClick={() => void onRefreshApp()}
-                disabled={updating}
-                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-lg font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
-              >
-                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
-                {updating ? '更新中…' : 'アプリを更新'}
-              </button>
             </div>
           </div>
         </div>

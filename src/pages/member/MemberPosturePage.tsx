@@ -3,22 +3,44 @@ import { useEffect, useState } from 'react';
 import type { PostureReport } from '../../../shared/types';
 import { ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
+import { useAuth } from '../../lib/authContext';
 import { formatDateJst } from '../../lib/format';
 
 export function MemberPosturePage() {
+  const { me } = useAuth();
   const [reports, setReports] = useState<PostureReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!me?.hasPersonal) {
+      setLoading(false);
+      return;
+    }
     api
       .get<PostureReport[]>('/me/posture-reports')
       .then(setReports)
       .catch((ex) => setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [me?.hasPersonal]);
 
   if (loading) return <LoadingCard />;
+
+  if (!me?.hasPersonal) {
+    return (
+      <div className="space-y-4">
+        <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900">
+          <Sparkles className="h-6 w-6 text-sky-700" />
+          あなたの姿勢レポート
+        </h1>
+        <GlassCard className="p-8 text-center">
+          <p className="text-lg font-black text-slate-900">
+            姿勢レポートはパーソナルトレーニングをご利用の方専用です。
+          </p>
+        </GlassCard>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

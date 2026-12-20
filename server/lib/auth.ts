@@ -143,6 +143,24 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
       font_scale: 'normal' | 'large' | 'xlarge';
     }>();
   if (!row) return null;
+
+  let hasPersonal = row.role === 'therapist';
+  if (row.role === 'member') {
+    const p = await db
+      .prepare(
+        `SELECT 1 FROM event_participants ep
+         JOIN events e ON e.id = ep.event_id
+         WHERE ep.member_id = ?
+           AND e.type = 'personal'
+           AND ep.status != 'cancelled'
+           AND e.status != 'cancelled'
+         LIMIT 1`,
+      )
+      .bind(row.id)
+      .first();
+    hasPersonal = Boolean(p);
+  }
+
   return {
     id: row.id,
     role: row.role,
@@ -151,6 +169,7 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
     memberCode: row.member_code,
     email: row.email,
     fontScale: row.font_scale,
+    hasPersonal,
   };
 }
 

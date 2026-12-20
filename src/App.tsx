@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { Role } from '../shared/types';
 import { MemberLayout, TherapistLayout } from './components/Layout';
 import { LoadingCard } from './components/ui';
 import { AuthProvider, useAuth } from './lib/authContext';
+import { setupAutoPwaUpdate } from './lib/pwa';
 import { LoginPage } from './pages/LoginPage';
 import { QrEntryPage } from './pages/QrEntryPage';
 import { MemberCommunityPage } from './pages/member/MemberCommunityPage';
@@ -41,6 +42,10 @@ function RequireRole({ role, children }: { role?: Role; children: ReactNode }) {
 }
 
 export function App() {
+  useEffect(() => {
+    return setupAutoPwaUpdate();
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

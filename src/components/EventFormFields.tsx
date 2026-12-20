@@ -14,7 +14,7 @@ const STATUS_STYLE: Record<EventStatus, string> = {
 
 export function EventStatusBadge({ status }: { status: EventStatus }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-extrabold ${STATUS_STYLE[status]}`}>
+    <span className={`inline-block rounded-full px-3.5 py-1 text-sm font-extrabold ${STATUS_STYLE[status]}`}>
       {EVENT_STATUS_LABEL[status]}
     </span>
   );

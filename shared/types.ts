@@ -20,6 +20,7 @@ export interface Me {
   memberCode: string | null;
   email: string | null;
   fontScale: FontScale;
+  hasPersonal: boolean;
 }
 
 export interface MemberSelfKarte {

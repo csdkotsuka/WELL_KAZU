@@ -1,10 +1,9 @@
-import { CheckCircle2, ClipboardList, LogOut, Mail, RefreshCw, User } from 'lucide-react';
+import { CheckCircle2, ClipboardList, LogOut, Mail, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { FontScale, Me, MemberSelfKarte } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
-import { refreshPwaApp } from '../../lib/pwa';
 
 const PAIN_AREA_OPTIONS = ['首', '肩', '背中', '腰', '股関節', '膝', '足首・足裏', '特になし'] as const;
 const HISTORY_OPTIONS = ['高血圧', '糖尿病', '骨粗鬆症', '心疾患', '腰痛・ヘルニア', '変形性膝関節症', 'めまい', '特になし'] as const;
@@ -16,7 +15,6 @@ export function MemberSettingsPage() {
   const [email, setEmail] = useState(me?.email ?? '');
   const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'large');
   const [saved, setSaved] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // マイカルテ（問診情報）
@@ -256,7 +254,7 @@ export function MemberSettingsPage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="min-w-0 overflow-hidden">
               <label htmlFor="k-birth" className="mb-1 block text-base font-extrabold text-slate-800">
                 生年月日
               </label>
@@ -265,10 +263,10 @@ export function MemberSettingsPage() {
                 type="date"
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900"
+                className="box-border block w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="k-gender" className="mb-1 block text-base font-extrabold text-slate-800">
                 性別
               </label>
@@ -276,7 +274,7 @@ export function MemberSettingsPage() {
                 id="k-gender"
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900"
               >
                 <option value="">未選択</option>
                 <option value="女性">女性</option>
@@ -432,20 +430,6 @@ export function MemberSettingsPage() {
           )}
         </form>
       </GlassCard>
-
-      <Btn
-        variant="secondary"
-        senior
-        className="w-full"
-        disabled={updating}
-        onClick={() => {
-          setUpdating(true);
-          void refreshPwaApp();
-        }}
-      >
-        <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
-        {updating ? '更新中…' : 'アプリを最新に更新する'}
-      </Btn>
 
       <Btn variant="secondary" senior className="w-full" onClick={() => void logout()}>
         <LogOut className="h-5 w-5" />
