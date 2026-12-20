@@ -10,6 +10,13 @@ function toJstYmd(isoOrDate: string | Date): string {
   return new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
 }
 
+function toJstHourMinute(iso: string): { hour: number; minute: number } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { hour: 9, minute: 0 };
+  const jst = new Date(d.getTime() + 9 * 3600_000);
+  return { hour: jst.getUTCHours(), minute: jst.getUTCMinutes() };
+}
+
 function addDaysYmd(ymd: string, diff: number): string {
   const d = new Date(`${ymd}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + diff);
@@ -17,6 +24,8 @@ function addDaysYmd(ymd: string, diff: number): string {
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+// 週間表示の日中時間帯（8時〜19時）
+const DAY_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] as const;
 
 export function EventCalendarView({
   events,
@@ -34,6 +43,7 @@ export function EventCalendarView({
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
+  const selectedCardRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchDeltaXRef = useRef(0);
   const isSwipingRef = useRef(false);
@@ -92,6 +102,16 @@ export function EventCalendarView({
       const m = Number(prev.slice(5, 7));
       return new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10);
     });
+  }
+
+  function handleSelectDay(ymd: string, scrollToCard = false) {
+    if (Date.now() < suppressClickUntilRef.current) return;
+    setSelectedYmd(ymd);
+    if (scrollToCard) {
+      window.setTimeout(() => {
+        selectedCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 40);
+    }
   }
 
   function onTouchStart(e: TouchEvent<HTMLDivElement>) {
@@ -163,9 +183,9 @@ export function EventCalendarView({
                 type="button"
                 aria-label="前の期間"
                 onClick={() => movePeriod(-1)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-5 w-5" />
               </button>
               <button
                 type="button"
@@ -173,7 +193,7 @@ export function EventCalendarView({
                   setCursorYmd(todayYmd);
                   setSelectedYmd(todayYmd);
                 }}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-50"
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-extrabold text-slate-800 hover:bg-slate-50"
               >
                 今月
               </button>
@@ -181,9 +201,9 @@ export function EventCalendarView({
                 type="button"
                 aria-label="次の期間"
                 onClick={() => movePeriod(1)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-5 w-5" />
               </button>
             </div>
           </div>
@@ -192,7 +212,7 @@ export function EventCalendarView({
             <button
               type="button"
               onClick={() => setViewMode('month')}
-              className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+              className={`min-h-11 rounded-full px-4 py-2 text-sm font-extrabold transition ${
                 viewMode === 'month'
                   ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
                   : 'text-slate-700'
@@ -203,7 +223,7 @@ export function EventCalendarView({
             <button
               type="button"
               onClick={() => setViewMode('week')}
-              className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+              className={`min-h-11 rounded-full px-4 py-2 text-sm font-extrabold transition ${
                 viewMode === 'week'
                   ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
                   : 'text-slate-700'
@@ -214,7 +234,7 @@ export function EventCalendarView({
           </div>
         </div>
 
-        {/* スワイプ領域（曜日ヘッダー＋日付グリッド） */}
+        {/* スワイプ領域（曜日ヘッダー＋日付グリッド／週間タイムグリッド） */}
         <div
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
@@ -227,133 +247,221 @@ export function EventCalendarView({
             isDragging ? '' : 'transition-transform duration-200 ease-out motion-reduce:transition-none'
           }`}
         >
-          {/* 曜日ヘッダー */}
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-black">
-            {WEEKDAYS.map((w, idx) => (
-              <div
-                key={w}
-                className={`py-1 ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-sky-600' : 'text-slate-600'}`}
-              >
-                {w}
+          {viewMode === 'month' ? (
+            <>
+              {/* 曜日ヘッダー */}
+              <div className="grid grid-cols-7 gap-1 text-center text-xs font-black">
+                {WEEKDAYS.map((w, idx) => (
+                  <div
+                    key={w}
+                    className={`py-1 ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-sky-600' : 'text-slate-600'}`}
+                  >
+                    {w}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* 日付グリッド */}
-          <div className="grid grid-cols-7 gap-1">
-            {cells.map(({ ymd, inMonth }) => {
-              const dayEvents = eventsByDay.get(ymd) ?? [];
-              const dayNum = Number(ymd.slice(8, 10));
-              const isSelected = ymd === selectedYmd;
-              const isToday = ymd === todayYmd;
-              const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+              {/* 月間日付グリッド */}
+              <div className="grid grid-cols-7 gap-1">
+                {cells.map(({ ymd, inMonth }) => {
+                  const dayEvents = eventsByDay.get(ymd) ?? [];
+                  const dayNum = Number(ymd.slice(8, 10));
+                  const isSelected = ymd === selectedYmd;
+                  const isToday = ymd === todayYmd;
+                  const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
 
-              return (
-                <button
-                  key={ymd}
-                  type="button"
-                  onClick={() => {
-                    if (Date.now() < suppressClickUntilRef.current) return;
-                    setSelectedYmd(ymd);
-                  }}
-                  className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
-                  isSelected
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-md'
-                    : isToday
-                      ? 'border-sky-400 bg-sky-50/70 text-slate-900'
-                      : inMonth
-                        ? 'border-slate-100 bg-white/85 text-slate-900 hover:border-slate-300'
-                        : 'border-transparent bg-white/30 text-slate-400'
-                }`}
-              >
-                <span
-                  className={`mb-1 text-center text-xs font-black sm:text-sm ${
-                    isSelected
-                      ? 'text-white'
-                      : !inMonth
-                        ? 'text-slate-400'
-                        : dow === 0
-                          ? 'text-rose-600'
-                          : dow === 6
-                            ? 'text-sky-600'
-                            : 'text-slate-900'
-                  }`}
-                >
-                  {dayNum}
-                </span>
-
-                <div className="flex flex-col gap-0.5 overflow-hidden">
-                  {dayEvents.slice(0, 3).map((ev) => {
-                    const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
-                    return (
+                  return (
+                    <button
+                      key={ymd}
+                      type="button"
+                      onClick={() => handleSelectDay(ymd, dayEvents.length > 0)}
+                      className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
+                        isSelected
+                          ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-md'
+                          : isToday
+                            ? 'border-sky-400 bg-sky-50/70 text-slate-900'
+                            : inMonth
+                              ? 'border-slate-100 bg-white/85 text-slate-900 hover:border-slate-300'
+                              : 'border-transparent bg-white/30 text-slate-400'
+                      }`}
+                    >
                       <span
-                        key={ev.id}
-                        className={`block truncate rounded-md px-1 py-0.5 text-[10px] font-extrabold leading-tight sm:text-[11px] ${
+                        className={`mb-1 text-center text-xs font-black sm:text-sm ${
                           isSelected
-                            ? 'bg-white/20 text-white'
-                            : isMine
-                              ? 'bg-emerald-100 text-emerald-950'
-                              : ev.status === 'completed'
-                                ? 'bg-slate-100 text-slate-700'
-                                : 'bg-sky-100 text-sky-950'
+                            ? 'text-white'
+                            : !inMonth
+                              ? 'text-slate-400'
+                              : dow === 0
+                                ? 'text-rose-600'
+                                : dow === 6
+                                  ? 'text-sky-600'
+                                  : 'text-slate-900'
                         }`}
                       >
-                        {ev.title}
+                        {dayNum}
                       </span>
+
+                      <div className="flex flex-col gap-0.5 overflow-hidden">
+                        {dayEvents.slice(0, 3).map((ev) => {
+                          const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
+                          return (
+                            <span
+                              key={ev.id}
+                              className={`block truncate rounded-md px-1 py-0.5 text-[10px] font-extrabold leading-tight sm:text-[11px] ${
+                                isSelected
+                                  ? 'bg-white/25 text-white'
+                                  : isMine
+                                    ? 'bg-emerald-100 text-emerald-950'
+                                    : ev.status === 'completed'
+                                      ? 'bg-slate-100 text-slate-700'
+                                      : 'bg-sky-100 text-sky-950'
+                              }`}
+                            >
+                              {ev.title}
+                            </span>
+                          );
+                        })}
+                        {dayEvents.length > 3 && (
+                          <span
+                            className={`text-center text-[10px] font-extrabold ${
+                              isSelected ? 'text-white/90' : 'text-slate-500'
+                            }`}
+                          >
+                            +{dayEvents.length - 3}件
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* 週間表示：左側に日中時間帯（8時〜19時）を表示 */
+            <div className="overflow-x-auto">
+              <div className="min-w-[540px]">
+                {/* 曜日ヘッダー */}
+                <div className="grid grid-cols-[44px_repeat(7,1fr)] gap-1 pb-1">
+                  <div />
+                  {cells.map(({ ymd }) => {
+                    const dayNum = Number(ymd.slice(8, 10));
+                    const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+                    const isSelected = ymd === selectedYmd;
+                    const isToday = ymd === todayYmd;
+                    return (
+                      <button
+                        key={ymd}
+                        type="button"
+                        onClick={() => handleSelectDay(ymd, (eventsByDay.get(ymd) ?? []).length > 0)}
+                        className={`flex flex-col items-center rounded-xl py-1.5 text-xs font-black transition ${
+                          isSelected
+                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
+                            : isToday
+                              ? 'bg-sky-100 text-sky-950'
+                              : 'text-slate-800 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span
+                          className={
+                            isSelected ? 'text-white/90' : dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-sky-600' : 'text-slate-600'
+                          }
+                        >
+                          {WEEKDAYS[dow]}
+                        </span>
+                        <span className="text-sm">{dayNum}</span>
+                      </button>
                     );
                   })}
-                  {dayEvents.length > 3 && (
-                    <span className={`text-center text-[10px] font-extrabold ${isSelected ? 'text-white/80' : 'text-slate-500'}`}>
-                      +{dayEvents.length - 3}件
-                    </span>
-                  )}
                 </div>
-              </button>
-            );
-          })}
-          </div>
+
+                {/* 時間帯ごとの行 */}
+                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white/80">
+                  {DAY_HOURS.map((hour) => (
+                    <div key={hour} className="grid min-h-10 grid-cols-[44px_repeat(7,1fr)] gap-1 px-1 py-0.5">
+                      <div className="flex items-start justify-end pr-1.5 pt-0.5 text-[11px] font-extrabold text-slate-600">
+                        {hour}:00
+                      </div>
+                      {cells.map(({ ymd }) => {
+                        const slotEvents = (eventsByDay.get(ymd) ?? []).filter((ev) => {
+                          const { hour: h } = toJstHourMinute(ev.startAt);
+                          if (hour === 8) return h <= 8;
+                          if (hour === 19) return h >= 19;
+                          return h === hour;
+                        });
+                        return (
+                          <div key={`${ymd}-${hour}`} className="flex flex-col gap-0.5">
+                            {slotEvents.map((ev) => {
+                              const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
+                              return (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() => handleSelectDay(ymd, true)}
+                                  className={`w-full truncate rounded-lg px-1.5 py-1 text-left text-[11px] font-extrabold leading-tight shadow-2xs ${
+                                    isMine
+                                      ? 'bg-emerald-100 text-emerald-950'
+                                      : ev.status === 'completed'
+                                        ? 'bg-slate-200 text-slate-700'
+                                        : 'bg-sky-100 text-sky-950'
+                                  }`}
+                                >
+                                  {formatTimeJst(ev.startAt)} {ev.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </GlassCard>
 
       {/* 選択日のイベント詳細 */}
-      <GlassCard className="space-y-3">
-        <h3 className="text-lg font-black text-slate-900">
-          {Number(selectedYmd.slice(5, 7))}月{Number(selectedYmd.slice(8, 10))}日の予定
-        </h3>
-        {selectedEvents.length === 0 ? (
-          <p className="text-sm font-bold text-slate-600">この日のイベントはありません。</p>
-        ) : (
-          <ul className="space-y-3">
-            {selectedEvents.map((ev) => (
-              <li
-                key={ev.id}
-                onClick={() => onSelectEvent?.(ev)}
-                className={`rounded-2xl border border-slate-200 bg-white/95 p-4 space-y-2 ${
-                  onSelectEvent ? 'cursor-pointer hover:border-sky-600' : ''
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-extrabold text-sky-900">
-                    {formatTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
-                  </span>
-                  <span className="flex items-center gap-1 text-xs font-extrabold text-slate-700">
-                    <Users className="h-3.5 w-3.5" />
-                    {ev.reservedCount} / {ev.capacity} 名
-                  </span>
-                </div>
-                <p className="text-lg font-black text-slate-900">{ev.title}</p>
-                {ev.venue && (
-                  <p className="flex items-center gap-1 text-xs font-bold text-slate-700">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {ev.venue}
-                  </p>
-                )}
-                {renderAction && <div onClick={(e) => e.stopPropagation()}>{renderAction(ev)}</div>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
+      <div ref={selectedCardRef} className="scroll-mt-24">
+        <GlassCard className="space-y-3">
+          <h3 className="text-lg font-black text-slate-900">
+            {Number(selectedYmd.slice(5, 7))}月{Number(selectedYmd.slice(8, 10))}日の予定
+          </h3>
+          {selectedEvents.length === 0 ? (
+            <p className="text-sm font-bold text-slate-600">この日のイベントはありません。</p>
+          ) : (
+            <ul className="space-y-3">
+              {selectedEvents.map((ev) => (
+                <li
+                  key={ev.id}
+                  onClick={() => onSelectEvent?.(ev)}
+                  className={`space-y-2 rounded-2xl border border-slate-200 bg-white/95 p-4 ${
+                    onSelectEvent ? 'cursor-pointer hover:border-sky-600' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-sky-900">
+                      {formatTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs font-extrabold text-slate-700">
+                      <Users className="h-3.5 w-3.5" />
+                      {ev.reservedCount} / {ev.capacity} 名
+                    </span>
+                  </div>
+                  <p className="text-lg font-black text-slate-900">{ev.title}</p>
+                  {ev.venue && (
+                    <p className="flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {ev.venue}
+                    </p>
+                  )}
+                  {renderAction && <div onClick={(e) => e.stopPropagation()}>{renderAction(ev)}</div>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </GlassCard>
+      </div>
     </div>
   );
 }

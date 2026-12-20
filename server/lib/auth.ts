@@ -131,7 +131,7 @@ export const requireMember = requireRole('member');
 
 export async function getMe(db: D1Database, userId: string): Promise<Me | null> {
   const row = await db
-    .prepare('SELECT id, role, name, nickname, member_code, font_scale FROM users WHERE id = ?')
+    .prepare('SELECT id, role, name, nickname, member_code, email, font_scale FROM users WHERE id = ?')
     .bind(userId)
     .first<{
       id: string;
@@ -139,6 +139,7 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
       name: string;
       nickname: string | null;
       member_code: string | null;
+      email: string | null;
       font_scale: 'normal' | 'large' | 'xlarge';
     }>();
   if (!row) return null;
@@ -148,6 +149,7 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
     name: row.name,
     nickname: row.nickname,
     memberCode: row.member_code,
+    email: row.email,
     fontScale: row.font_scale,
   };
 }

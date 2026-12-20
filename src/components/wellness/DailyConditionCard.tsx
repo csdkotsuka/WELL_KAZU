@@ -104,8 +104,8 @@ export function DailyConditionCard({ todayDate }: { todayDate: string }) {
         </div>
 
         {/* 天気 */}
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-base font-extrabold text-slate-800">
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-base font-extrabold text-slate-800">
             <CloudSun className="h-5 w-5 text-sky-700" />
             天気・気候
           </p>
@@ -117,15 +117,46 @@ export function DailyConditionCard({ todayDate }: { todayDate: string }) {
                   key={w}
                   type="button"
                   onClick={() => setWeather(selected ? null : w)}
-                  className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold ${
-                    selected ? 'border-sky-800 bg-sky-800 text-white' : 'border-slate-300 bg-white text-slate-900'
+                  className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
+                    selected
+                      ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                      : 'border-slate-300 bg-white text-slate-900'
                   }`}
                 >
                   {w}
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                if (weather !== null && (WEATHER_OPTIONS as readonly string[]).includes(weather)) {
+                  setWeather('');
+                } else if (weather === null) {
+                  setWeather('');
+                } else {
+                  setWeather(null);
+                }
+              }}
+              className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
+                weather !== null && !(WEATHER_OPTIONS as readonly string[]).includes(weather)
+                  ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  : 'border-dashed border-slate-400 bg-white text-slate-900'
+              }`}
+            >
+              その他（手入力）
+            </button>
           </div>
+          {weather !== null && !(WEATHER_OPTIONS as readonly string[]).includes(weather) && (
+            <input
+              type="text"
+              value={weather}
+              onChange={(e) => setWeather(e.target.value)}
+              placeholder="例：台風、黄砂、蒸し暑い、霧 など"
+              maxLength={40}
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900"
+            />
+          )}
         </div>
 
         {/* 疲労度・痛み・歩数 */}

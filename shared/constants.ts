@@ -160,7 +160,37 @@ export const CONDITION_OPTIONS = [
   { value: 1, emoji: '🤒', label: 'つらい' },
 ] as const;
 
-export const WEATHER_OPTIONS = ['晴れ', 'くもり', '雨', '低気圧', '寒い'] as const;
+export const WEATHER_OPTIONS = [
+  '快晴',
+  '晴れ',
+  'くもり',
+  '雨',
+  '雪',
+  '低気圧',
+  '風が強い',
+  '暑い',
+  '寒い',
+  '湿度が高い',
+] as const;
+
+export const CHAT_EMOJI_OPTIONS = [
+  '😊',
+  '😄',
+  '👏',
+  '💪',
+  '👍',
+  '🙏',
+  '❤️',
+  '🌸',
+  '✨',
+  '🔥',
+  '🎉',
+  '☀️',
+  '🍀',
+  '😆',
+  '🥰',
+  '🤝',
+] as const;
 
 // ---------- VoiceKarte 統合: PT ROM/MMT 参考可動域（日本リハ医学会・日整会基準） ----------
 export interface PtRomMmtTemplate {

@@ -112,13 +112,8 @@ export function MemberHomePage() {
         </GlassCard>
       )}
 
-      {/* 今日の自主トレ */}
-      {data.prescriptions.length === 0 ? (
-        <GlassCard className="p-8 text-center">
-          <p className="text-lg font-black text-slate-900">まだ自主トレメニューが登録されていません</p>
-          <p className="mt-2 text-base font-bold text-slate-700">次回の体操教室で先生から処方されます。</p>
-        </GlassCard>
-      ) : (
+      {/* 今日の自主トレ（個別処方がある場合のみ表示） */}
+      {data.prescriptions.length > 0 &&
         data.prescriptions.map(({ prescription, completedItemIds, isCompleted, painNrs }) => {
           const allIds = prescription.items.map((i) => i.id);
           return (
@@ -236,8 +231,7 @@ export function MemberHomePage() {
               )}
             </GlassCard>
           );
-        })
-      )}
+        })}
     </div>
   );
 }

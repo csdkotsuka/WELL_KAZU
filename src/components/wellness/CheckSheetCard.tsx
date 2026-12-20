@@ -201,9 +201,12 @@ export function CheckSheetCard() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="cs-date" className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-700">
-              <Calendar className="h-4 w-4" />
+          <div className="flex items-center gap-2 shrink-0">
+            <label
+              htmlFor="cs-date"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-extrabold text-slate-700"
+            >
+              <Calendar className="h-4 w-4 shrink-0" />
               実施日
             </label>
             <input
@@ -211,7 +214,7 @@ export function CheckSheetCard() {
               type="date"
               value={selectedDate}
               onChange={(e) => void onDateChange(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900"
+              className="w-auto min-w-36 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900"
             />
           </div>
         </div>

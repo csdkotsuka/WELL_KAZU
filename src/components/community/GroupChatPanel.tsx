@@ -1,7 +1,7 @@
-import { ArrowLeft, Calendar, MapPin, MessageCircle, RefreshCw, Send, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, MessageCircle, RefreshCw, Send, Smile, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { CHAT_QUICK_REPLIES } from '../../../shared/constants';
+import { CHAT_EMOJI_OPTIONS, CHAT_QUICK_REPLIES } from '../../../shared/constants';
 import type { ChatMessage, ChatRoom } from '../../../shared/types';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst, formatTimeJst } from '../../lib/format';
@@ -13,6 +13,7 @@ export function GroupChatPanel() {
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
@@ -221,7 +222,7 @@ export function GroupChatPanel() {
                   <div
                     className={`rounded-3xl px-4 py-3 text-lg leading-relaxed font-bold shadow-xs ${
                       m.isMine
-                        ? 'rounded-br-md bg-slate-900 text-white'
+                        ? 'rounded-br-md bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
                         : 'rounded-bl-md border border-slate-200 bg-white text-slate-900'
                     }`}
                   >
@@ -265,8 +266,42 @@ export function GroupChatPanel() {
           </div>
         </div>
 
+        {/* 絵文字ピッカー */}
+        {emojiOpen && (
+          <div
+            role="group"
+            aria-label="絵文字を選ぶ"
+            className="grid grid-cols-8 gap-1 rounded-2xl border border-slate-200 bg-slate-50/95 p-2"
+          >
+            {CHAT_EMOJI_OPTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => setDraft((prev) => `${prev}${emoji}`)}
+                aria-label={`絵文字 ${emoji} を入力`}
+                className="flex min-h-11 items-center justify-center rounded-xl text-2xl transition hover:bg-white active:scale-95"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* メッセージ送信フォーム */}
         <form onSubmit={(e) => void handleSend(e)} className="flex items-end gap-2">
+          <button
+            type="button"
+            aria-label="絵文字を開く"
+            aria-expanded={emojiOpen}
+            onClick={() => setEmojiOpen((v) => !v)}
+            className={`flex h-14 w-12 shrink-0 items-center justify-center rounded-2xl border-2 transition ${
+              emojiOpen
+                ? 'border-sky-600 bg-sky-50 text-sky-800'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Smile className="h-6 w-6" />
+          </button>
           <div className="flex-1">
             <label htmlFor="group-chat-input" className="sr-only">
               メッセージを入力
@@ -278,14 +313,14 @@ export function GroupChatPanel() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="仲間へメッセージを書く…"
-              className="w-full resize-none rounded-2xl border-2 border-slate-300 bg-white px-4 py-2.5 text-lg font-bold text-slate-900 placeholder:text-slate-600 focus:border-slate-900 focus:outline-none"
+              className="w-full resize-none rounded-2xl border-2 border-slate-300 bg-white px-4 py-2.5 text-lg font-bold text-slate-900 placeholder:text-slate-600 focus:border-sky-600 focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={!draft.trim() || sending}
             aria-label="メッセージを送信"
-            className="inline-flex min-h-14 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-5 text-lg font-black text-white transition hover:bg-slate-800 disabled:opacity-40"
+            className="inline-flex min-h-14 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-600 px-5 text-lg font-black text-white shadow-sm transition hover:opacity-95 disabled:opacity-40"
           >
             <Send className="h-5 w-5" />
             <span>送信</span>

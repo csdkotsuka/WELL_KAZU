@@ -6,10 +6,11 @@ import {
   qrRegisterSchema,
   quickLoginSchema,
   relinkSchema,
+  selfKarteUpdateSchema,
   therapistLoginSchema,
   updateMeSchema,
 } from '../../shared/schemas';
-import type { ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
+import type { MemberSelfKarte, ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
 import {
   clearAuthCookies,
   generateUniqueMemberCode,
@@ -74,6 +75,10 @@ authRoutes.patch('/me', requireAuth, async (c) => {
     sets.push('nickname = ?');
     vals.push(body.nickname || null);
   }
+  if (body.email !== undefined) {
+    sets.push('email = ?');
+    vals.push(body.email ? body.email.trim() : null);
+  }
   if (body.fontScale !== undefined) {
     sets.push('font_scale = ?');
     vals.push(body.fontScale);
@@ -85,6 +90,110 @@ authRoutes.patch('/me', requireAuth, async (c) => {
   }
   const me = await getMe(c.env.DB, user.id);
   return c.json({ data: me });
+});
+
+function parseStrArray(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+authRoutes.get('/me/karte', requireAuth, async (c) => {
+  const user = c.get('user');
+  const uRow = await c.env.DB.prepare('SELECT birth_date FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<{ birth_date: string | null }>();
+  const pRow = await c.env.DB.prepare(
+    'SELECT gender, phone, emergency_contact FROM member_profiles WHERE user_id = ?',
+  )
+    .bind(user.id)
+    .first<{ gender: string | null; phone: string | null; emergency_contact: string | null }>();
+  const iRow = await c.env.DB.prepare(
+    'SELECT medical_history, pain_areas, symptoms, bp_systolic, bp_diastolic, fall_history, created_at FROM intake_forms WHERE member_id = ? ORDER BY created_at DESC LIMIT 1',
+  )
+    .bind(user.id)
+    .first<{
+      medical_history: string;
+      pain_areas: string;
+      symptoms: string | null;
+      bp_systolic: number | null;
+      bp_diastolic: number | null;
+      fall_history: number | null;
+      created_at: string;
+    }>();
+
+  const data: MemberSelfKarte = {
+    birthDate: uRow?.birth_date ?? null,
+    gender: pRow?.gender ?? null,
+    phone: pRow?.phone ?? null,
+    emergencyContact: pRow?.emergency_contact ?? null,
+    medicalHistory: parseStrArray(iRow?.medical_history),
+    painAreas: parseStrArray(iRow?.pain_areas),
+    symptoms: iRow?.symptoms ?? null,
+    bpSystolic: iRow?.bp_systolic ?? null,
+    bpDiastolic: iRow?.bp_diastolic ?? null,
+    fallHistory: iRow?.fall_history ?? null,
+    updatedAt: iRow?.created_at ?? null,
+  };
+  return c.json({ data });
+});
+
+authRoutes.put('/me/karte', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = await parseBody(c, selfKarteUpdateSchema);
+  const now = nowIso();
+
+  if (body.birthDate !== undefined) {
+    await c.env.DB.prepare('UPDATE users SET birth_date = ?, updated_at = ? WHERE id = ?')
+      .bind(body.birthDate || null, now, user.id)
+      .run();
+  }
+
+  await c.env.DB.prepare(
+    `INSERT INTO member_profiles (user_id, gender, phone, emergency_contact)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       gender = excluded.gender,
+       phone = excluded.phone,
+       emergency_contact = excluded.emergency_contact`,
+  )
+    .bind(user.id, body.gender ?? null, body.phone ?? null, body.emergencyContact ?? null)
+    .run();
+
+  await c.env.DB.prepare(
+    'INSERT INTO intake_forms (id, member_id, medical_history, pain_areas, symptoms, bp_systolic, bp_diastolic, fall_history, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+    .bind(
+      uid(),
+      user.id,
+      JSON.stringify(body.medicalHistory),
+      JSON.stringify(body.painAreas),
+      body.symptoms ?? null,
+      body.bpSystolic ?? null,
+      body.bpDiastolic ?? null,
+      body.fallHistory ?? null,
+      now,
+    )
+    .run();
+
+  const data: MemberSelfKarte = {
+    birthDate: body.birthDate ? body.birthDate : null,
+    gender: body.gender ?? null,
+    phone: body.phone ?? null,
+    emergencyContact: body.emergencyContact ?? null,
+    medicalHistory: body.medicalHistory,
+    painAreas: body.painAreas,
+    symptoms: body.symptoms ?? null,
+    bpSystolic: body.bpSystolic ?? null,
+    bpDiastolic: body.bpDiastolic ?? null,
+    fallHistory: body.fallHistory ?? null,
+    updatedAt: now,
+  };
+  return c.json({ data });
 });
 
 // 会場QRコードの解決

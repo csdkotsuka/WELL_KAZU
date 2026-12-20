@@ -18,7 +18,22 @@ export interface Me {
   name: string;
   nickname: string | null;
   memberCode: string | null;
+  email: string | null;
   fontScale: FontScale;
+}
+
+export interface MemberSelfKarte {
+  birthDate: string | null;
+  gender: string | null;
+  phone: string | null;
+  emergencyContact: string | null;
+  medicalHistory: string[];
+  painAreas: string[];
+  symptoms: string | null;
+  bpSystolic: number | null;
+  bpDiastolic: number | null;
+  fallHistory: number | null;
+  updatedAt: string | null;
 }
 
 export interface QrEventInfo {

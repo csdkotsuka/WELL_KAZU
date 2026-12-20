@@ -30,6 +30,15 @@ async function getSameClassMemberIds(db: D1Database, userId: string, since: stri
   return set;
 }
 
+function displayNickname(nickname: string | null | undefined, fullName: string | null | undefined): string {
+  const nick = nickname?.trim();
+  if (nick) return nick;
+  const name = fullName?.trim() ?? '';
+  if (!name) return '仲間';
+  const parts = name.split(/[\s　]+/).filter(Boolean);
+  return parts[0] ?? name;
+}
+
 feedRoutes.get('/feed', requireMember, async (c) => {
   const user = c.get('user');
   const scope = c.req.query('scope') === 'same' ? 'same' : 'all';
@@ -39,7 +48,7 @@ feedRoutes.get('/feed', requireMember, async (c) => {
   const rows =
     scope === 'same'
       ? await c.env.DB.prepare(
-          `SELECT DISTINCT fp.id, fp.member_id, COALESCE(u.nickname, u.name) as nickname, fp.message, fp.streak_days, fp.created_at
+          `SELECT DISTINCT fp.id, fp.member_id, u.nickname, u.name, fp.message, fp.streak_days, fp.created_at
            FROM feed_posts fp
            JOIN users u ON u.id = fp.member_id
            WHERE fp.created_at >= ?
@@ -60,9 +69,9 @@ feedRoutes.get('/feed', requireMember, async (c) => {
            LIMIT 40`,
         )
           .bind(since, user.id, user.id, since)
-          .all<{ id: string; member_id: string; nickname: string; message: string; streak_days: number; created_at: string }>()
+          .all<{ id: string; member_id: string; nickname: string | null; name: string; message: string; streak_days: number; created_at: string }>()
       : await c.env.DB.prepare(
-          `SELECT fp.id, fp.member_id, COALESCE(u.nickname, u.name) as nickname, fp.message, fp.streak_days, fp.created_at
+          `SELECT fp.id, fp.member_id, u.nickname, u.name, fp.message, fp.streak_days, fp.created_at
            FROM feed_posts fp
            JOIN users u ON u.id = fp.member_id
            WHERE fp.created_at >= ?
@@ -70,20 +79,20 @@ feedRoutes.get('/feed', requireMember, async (c) => {
            LIMIT 40`,
         )
           .bind(since)
-          .all<{ id: string; member_id: string; nickname: string; message: string; streak_days: number; created_at: string }>();
+          .all<{ id: string; member_id: string; nickname: string | null; name: string; message: string; streak_days: number; created_at: string }>();
 
   const postIds = rows.results.map((r) => r.id);
   const cheerRows =
     postIds.length > 0
       ? await c.env.DB.prepare(
-          `SELECT ch.post_id, ch.from_member_id, ch.stamp, COALESCE(u.nickname, u.name) as from_name
+          `SELECT ch.post_id, ch.from_member_id, ch.stamp, u.nickname as from_nickname, u.name as from_name
            FROM cheers ch
            JOIN users u ON u.id = ch.from_member_id
            WHERE ch.post_id IN (${postIds.map(() => '?').join(',')})
            ORDER BY ch.created_at DESC`,
         )
           .bind(...postIds)
-          .all<{ post_id: string; from_member_id: string; stamp: CheerStamp; from_name: string }>()
+          .all<{ post_id: string; from_member_id: string; stamp: CheerStamp; from_nickname: string | null; from_name: string }>()
       : { results: [] };
 
   const posts: FeedPost[] = rows.results.map((r) => {
@@ -95,8 +104,9 @@ feedRoutes.get('/feed', requireMember, async (c) => {
       if (ch.post_id !== r.id) continue;
       cheers[ch.stamp] = (cheers[ch.stamp] ?? 0) + 1;
       totalCheers += 1;
-      if (!cheerUsers.includes(ch.from_name)) {
-        cheerUsers.push(ch.from_name);
+      const cheerNick = displayNickname(ch.from_nickname, ch.from_name);
+      if (!cheerUsers.includes(cheerNick)) {
+        cheerUsers.push(cheerNick);
       }
       if (ch.from_member_id === user.id && !myCheers.includes(ch.stamp)) {
         myCheers.push(ch.stamp);
@@ -105,7 +115,7 @@ feedRoutes.get('/feed', requireMember, async (c) => {
     return {
       id: r.id,
       memberId: r.member_id,
-      nickname: r.nickname,
+      nickname: displayNickname(r.nickname, r.name),
       message: r.message,
       streakDays: r.streak_days,
       createdAt: r.created_at,
@@ -209,7 +219,7 @@ feedRoutes.get('/chat/rooms', requireAuth, async (c) => {
   const rooms: ChatRoom[] = [];
   for (const ev of events.results) {
     const last = await c.env.DB.prepare(
-      `SELECT m.message, m.created_at, COALESCE(u.nickname, u.name) as sender_name
+      `SELECT m.message, m.created_at, u.nickname as sender_nickname, u.name as sender_name
        FROM event_chat_messages m
        JOIN users u ON u.id = m.sender_id
        WHERE m.event_id = ?
@@ -217,7 +227,7 @@ feedRoutes.get('/chat/rooms', requireAuth, async (c) => {
        LIMIT 1`,
     )
       .bind(ev.id)
-      .first<{ message: string; created_at: string; sender_name: string }>();
+      .first<{ message: string; created_at: string; sender_nickname: string | null; sender_name: string }>();
 
     rooms.push({
       eventId: ev.id,
@@ -226,7 +236,11 @@ feedRoutes.get('/chat/rooms', requireAuth, async (c) => {
       venue: ev.venue,
       participantCount: ev.participant_count,
       lastMessage: last
-        ? { senderName: last.sender_name, message: last.message, createdAt: last.created_at }
+        ? {
+            senderName: displayNickname(last.sender_nickname, last.sender_name),
+            message: last.message,
+            createdAt: last.created_at,
+          }
         : null,
     });
   }
@@ -240,7 +254,7 @@ feedRoutes.get('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
   await assertChatRoomAccess(c.env.DB, eventId, user.id, user.role);
 
   const rows = await c.env.DB.prepare(
-    `SELECT m.id, m.event_id, m.sender_id, COALESCE(u.nickname, u.name) as sender_name, u.role as sender_role, m.message, m.created_at
+    `SELECT m.id, m.event_id, m.sender_id, u.nickname as sender_nickname, u.name as sender_name, u.role as sender_role, m.message, m.created_at
      FROM event_chat_messages m
      JOIN users u ON u.id = m.sender_id
      WHERE m.event_id = ?
@@ -252,6 +266,7 @@ feedRoutes.get('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
       id: string;
       event_id: string;
       sender_id: string;
+      sender_nickname: string | null;
       sender_name: string;
       sender_role: Role;
       message: string;
@@ -262,7 +277,7 @@ feedRoutes.get('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
     id: r.id,
     eventId: r.event_id,
     senderId: r.sender_id,
-    senderName: r.sender_name,
+    senderName: displayNickname(r.sender_nickname, r.sender_name),
     senderRole: r.sender_role,
     message: r.message,
     createdAt: r.created_at,
@@ -286,15 +301,15 @@ feedRoutes.post('/chat/rooms/:eventId/messages', requireAuth, async (c) => {
     .bind(id, eventId, user.id, body.message, createdAt)
     .run();
 
-  const sender = await c.env.DB.prepare('SELECT COALESCE(nickname, name) as sender_name, role FROM users WHERE id = ?')
+  const sender = await c.env.DB.prepare('SELECT nickname, name, role FROM users WHERE id = ?')
     .bind(user.id)
-    .first<{ sender_name: string; role: Role }>();
+    .first<{ nickname: string | null; name: string; role: Role }>();
 
   const created: ChatMessage = {
     id,
     eventId,
     senderId: user.id,
-    senderName: sender?.sender_name ?? '参加者',
+    senderName: displayNickname(sender?.nickname, sender?.name),
     senderRole: sender?.role ?? user.role,
     message: body.message,
     createdAt,

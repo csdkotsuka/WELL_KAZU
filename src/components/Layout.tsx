@@ -224,7 +224,7 @@ export function MemberLayout() {
     { to: '/m/events', label: '予約', icon: Calendar, end: false },
     { to: '/m/community', label: '仲間', icon: HeartHandshake, end: false },
     { to: '/m/posture', label: '姿勢', icon: Sparkles, end: false },
-    { to: '/m/me', label: '設定', icon: User, end: false },
+    { to: '/m/me', label: 'マイページ', icon: User, end: false },
   ];
 
   useEffect(() => {

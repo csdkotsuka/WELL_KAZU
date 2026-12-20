@@ -40,7 +40,27 @@ export const quickLoginSchema = z.object({
 export const updateMeSchema = z.object({
   name: z.string().trim().min(1, 'お名前を入力してください').max(40).optional(),
   nickname: z.string().trim().max(20).optional(),
+  email: z
+    .union([
+      z.string().trim().email('正しいメールアドレス形式で入力してください').max(120),
+      z.literal(''),
+      z.null(),
+    ])
+    .optional(),
   fontScale: z.enum(['normal', 'large', 'xlarge']).optional(),
+});
+
+export const selfKarteUpdateSchema = z.object({
+  birthDate: z.union([isoDate, z.literal(''), z.null()]).optional(),
+  gender: z.string().trim().max(10).nullable().optional(),
+  phone: z.string().trim().max(20).nullable().optional(),
+  emergencyContact: z.string().trim().max(60).nullable().optional(),
+  medicalHistory: z.array(z.string().trim().min(1).max(40)).max(20),
+  painAreas: z.array(z.string().trim().min(1).max(40)).max(20),
+  symptoms: z.string().trim().max(500).nullable().optional(),
+  bpSystolic: z.number().int().min(40).max(300).nullable().optional(),
+  bpDiastolic: z.number().int().min(20).max(200).nullable().optional(),
+  fallHistory: z.number().int().min(0).max(100).nullable().optional(),
 });
 
 // ---------- イベント ----------
