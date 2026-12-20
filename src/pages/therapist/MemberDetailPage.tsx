@@ -28,7 +28,7 @@ export function MemberDetailPage() {
   const { id } = useParams();
   const [member, setMember] = useState<MemberDetail | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
-  const [tab, setTab] = useState<'profile' | 'eval' | 'prescription' | 'timeline'>('profile');
+  const [tab, setTab] = useState<'profile' | 'eval' | 'posture' | 'prescription' | 'timeline'>('profile');
   const [filterKind, setFilterKind] = useState<string>('all');
   const [showIntakeForm, setShowIntakeForm] = useState(false);
   const [addTagCode, setAddTagCode] = useState<RiskTagCode>('knee');
@@ -190,6 +190,7 @@ export function MemberDetailPage() {
           [
             ['profile', '基本情報・問診'],
             ['eval', '体力測定・カルテ'],
+            ...(member.hasPersonal ? ([['posture', '姿勢分析']] as const) : []),
             ['prescription', '自主トレ・招待QR'],
             ['timeline', '履歴'],
           ] as const
@@ -243,7 +244,7 @@ export function MemberDetailPage() {
                     id="ed-kana"
                     value={editNameKana}
                     onChange={(e) => setEditNameKana(e.target.value)}
-                    placeholder="ヤマダ ハナコ"
+                    placeholder="やまだ はなこ"
                     className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
                   />
                 </div>
@@ -504,12 +505,14 @@ export function MemberDetailPage() {
                     音声カルテを作成
                   </Btn>
                 </Link>
-                <Link to={`/t/members/${member.id}/posture/new`}>
-                  <Btn variant="secondary">
-                    <Camera className="h-4 w-4" />
-                    姿勢撮影（パーソナル）
-                  </Btn>
-                </Link>
+                {member.hasPersonal && (
+                  <Link to={`/t/members/${member.id}/posture/new`}>
+                    <Btn variant="secondary">
+                      <Camera className="h-4 w-4" />
+                      画像の姿勢分析を行う
+                    </Btn>
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -526,6 +529,49 @@ export function MemberDetailPage() {
             )}
           </GlassCard>
         </div>
+      )}
+
+      {/* タブ2.5: 姿勢分析（パーソナル登録者のみ） */}
+      {tab === 'posture' && member.hasPersonal && (
+        <GlassCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                <Camera className="h-5 w-5 text-violet-700" />
+                画像の姿勢分析（Before / After）
+              </h2>
+              <p className="text-sm font-bold text-slate-700">
+                正面・側面の写真から姿勢バランスをAI分析し、Before/After比較レポートを作成します。
+              </p>
+            </div>
+            <Link to={`/t/members/${member.id}/posture/new`}>
+              <Btn>
+                <Camera className="h-4 w-4" />
+                画像の姿勢分析を行う
+              </Btn>
+            </Link>
+          </div>
+
+          {timeline.filter((t) => t.kind === 'posture').length === 0 ? (
+            <p className="py-4 text-center text-sm font-bold text-slate-600">まだ姿勢分析レポートがありません。</p>
+          ) : (
+            <ul className="space-y-3">
+              {timeline
+                .filter((t): t is Extract<TimelineItem, { kind: 'posture' }> => t.kind === 'posture')
+                .map((item) => (
+                  <li key={item.id} className="rounded-2xl border border-slate-200 bg-white/95 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-600">{formatDateTimeJst(item.occurredAt)}</span>
+                      <Link to={`/t/posture-reports/${item.id}`} className="text-sm font-extrabold text-sky-800 underline">
+                        レポートを開く
+                      </Link>
+                    </div>
+                    <p className="text-sm font-bold text-slate-900">{item.summary}</p>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </GlassCard>
       )}
 
       {/* タブ3: 自主トレ処方・招待QR */}

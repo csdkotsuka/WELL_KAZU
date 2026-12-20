@@ -33,6 +33,8 @@ interface EventRow {
   reserved_count: number;
   attended_count: number;
   my_status: ParticipantStatus | null;
+  primary_member_id: string | null;
+  primary_member_name: string | null;
 }
 
 function mapEventSummary(r: EventRow): EventSummary {
@@ -49,6 +51,8 @@ function mapEventSummary(r: EventRow): EventSummary {
     reservedCount: r.reserved_count,
     attendedCount: r.attended_count,
     myStatus: r.my_status,
+    primaryMemberId: r.primary_member_id,
+    primaryMemberName: r.primary_member_name,
   };
 }
 
@@ -71,7 +75,9 @@ eventRoutes.get('/events', requireAuth, async (c) => {
     `SELECT e.*,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status IN ('reserved','attended')) as reserved_count,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
-      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status
+      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status,
+      (SELECT ep.member_id FROM event_participants ep WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_id,
+      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name
      FROM events e
      ${whereSql}
      ORDER BY e.start_at DESC`,
@@ -150,7 +156,9 @@ eventRoutes.get('/events/:id', requireAuth, async (c) => {
     `SELECT e.*,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status IN ('reserved','attended')) as reserved_count,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'attended') as attended_count,
-      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status
+      (SELECT ep.status FROM event_participants ep WHERE ep.event_id = e.id AND ep.member_id = ?) as my_status,
+      (SELECT ep.member_id FROM event_participants ep WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_id,
+      (SELECT u.name FROM event_participants ep JOIN users u ON u.id = ep.member_id WHERE ep.event_id = e.id AND ep.status != 'cancelled' ORDER BY ep.reserved_at ASC LIMIT 1) as primary_member_name
      FROM events e WHERE e.id = ?`,
   )
     .bind(user.id, id)

@@ -35,6 +35,8 @@ const mapEv = (r: EventRow): EventSummary => ({
   reservedCount: r.reserved_count,
   attendedCount: r.attended_count,
   myStatus: r.my_status,
+  primaryMemberId: null,
+  primaryMemberName: null,
 });
 
 dashboardRoutes.get('/dashboard', requireTherapist, async (c) => {

@@ -35,7 +35,11 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
        (SELECT MAX(COALESCE(ep.checked_in_at, e.start_at))
         FROM event_participants ep JOIN events e ON e.id = ep.event_id
         WHERE ep.member_id = u.id AND ep.status = 'attended') as last_visit,
-       (SELECT COUNT(*) FROM member_risk_tags mrt WHERE mrt.member_id = u.id AND mrt.status = 'suggested') as pending
+       (SELECT COUNT(*) FROM member_risk_tags mrt WHERE mrt.member_id = u.id AND mrt.status = 'suggested') as pending,
+       EXISTS(
+         SELECT 1 FROM event_participants ep JOIN events e ON e.id = ep.event_id
+         WHERE ep.member_id = u.id AND e.type = 'personal' AND e.status != 'cancelled' AND ep.status != 'cancelled'
+       ) as has_personal
      FROM users u
      WHERE u.role = 'member'
      ORDER BY u.name_kana ASC, u.name ASC`,
@@ -47,6 +51,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
     birth_date: string | null;
     last_visit: string | null;
     pending: number;
+    has_personal: number;
   }>();
 
   const tagRows = await c.env.DB.prepare("SELECT member_id, tag_code FROM member_risk_tags WHERE status = 'approved'").all<{
@@ -69,6 +74,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
     tags: tagMap.get(r.id) ?? [],
     lastVisitAt: r.last_visit,
     pendingSuggestions: r.pending,
+    hasPersonal: Boolean(r.has_personal),
   }));
 
   if (q) {
@@ -234,6 +240,15 @@ memberRoutes.get('/members/:id', requireTherapist, async (c) => {
     lastUsedAt: d.last_used_at,
   }));
 
+  const personalRow = await c.env.DB.prepare(
+    `SELECT 1 as ok FROM event_participants ep
+     JOIN events e ON e.id = ep.event_id
+     WHERE ep.member_id = ? AND e.type = 'personal' AND e.status != 'cancelled' AND ep.status != 'cancelled'
+     LIMIT 1`,
+  )
+    .bind(id)
+    .first<{ ok: number }>();
+
   const detail: MemberDetail = {
     id: u.id,
     name: u.name,
@@ -247,6 +262,7 @@ memberRoutes.get('/members/:id', requireTherapist, async (c) => {
     notes: u.notes,
     inviteCode: u.invite_code,
     inviteExpiresAt: u.invite_expires_at,
+    hasPersonal: Boolean(personalRow),
     tags,
     latestIntake,
     lastKarte,

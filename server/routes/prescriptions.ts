@@ -202,6 +202,8 @@ prescriptionRoutes.get('/me/today', requireMember, async (c) => {
         reservedCount: nextEv.reserved_count,
         attendedCount: nextEv.attended_count,
         myStatus: nextEv.my_status,
+        primaryMemberId: null,
+        primaryMemberName: null,
       }
     : null;
 

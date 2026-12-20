@@ -55,6 +55,8 @@ export interface EventSummary {
   reservedCount: number;
   attendedCount: number;
   myStatus: ParticipantStatus | null;
+  primaryMemberId: string | null;
+  primaryMemberName: string | null;
 }
 
 export interface EventDetail extends EventSummary {
@@ -100,6 +102,7 @@ export interface MemberListItem {
   tags: RiskTagCode[];
   lastVisitAt: string | null;
   pendingSuggestions: number;
+  hasPersonal: boolean;
 }
 
 export interface MemberDevice {
@@ -133,6 +136,7 @@ export interface MemberDetail {
   notes: string | null;
   inviteCode: string | null;
   inviteExpiresAt: string | null;
+  hasPersonal: boolean;
   tags: MemberRiskTag[];
   latestIntake: Intake | null;
   lastKarte: KarteRecord | null;

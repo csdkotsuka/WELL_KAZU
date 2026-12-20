@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
+import { Camera, Check, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHECK_SHEET_EXERCISES, RISK_TAGS } from '../../../shared/constants';
@@ -130,13 +130,13 @@ export function MembersPage() {
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="m-kana" className="mb-1 block text-sm font-extrabold text-slate-800">
-                    フリガナ
+                    ふりがな
                   </label>
                   <input
                     id="m-kana"
                     value={nameKana}
                     onChange={(e) => setNameKana(e.target.value)}
-                    placeholder="ヤマダ ハナコ"
+                    placeholder="やまだ はなこ"
                     className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
                   />
                 </div>
@@ -230,8 +230,8 @@ export function MembersPage() {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {members.map((m) => (
-                <Link key={m.id} to={`/t/members/${m.id}`} className="block">
-                  <GlassCard className="h-full space-y-2 transition hover:border-sky-600">
+                <GlassCard key={m.id} className="flex h-full flex-col justify-between space-y-2 transition hover:border-sky-600">
+                  <Link to={`/t/members/${m.id}`} className="block space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-extrabold text-slate-600">{m.memberCode}</p>
@@ -239,11 +239,18 @@ export function MembersPage() {
                           {m.name} {m.age !== null ? <span className="text-base font-bold">({m.age}歳)</span> : null}
                         </h2>
                       </div>
-                      {m.pendingSuggestions > 0 && (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
-                          AI提案 {m.pendingSuggestions}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {m.hasPersonal && (
+                          <span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-black text-violet-950">
+                            パーソナル
+                          </span>
+                        )}
+                        {m.pendingSuggestions > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-950">
+                            AI提案 {m.pendingSuggestions}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {m.tags.map((t) => (
@@ -253,8 +260,19 @@ export function MembersPage() {
                     <p className="text-xs font-bold text-slate-600">
                       最終来所: {m.lastVisitAt ? formatDateJst(m.lastVisitAt) : '未記録'}
                     </p>
-                  </GlassCard>
-                </Link>
+                  </Link>
+                  {m.hasPersonal && (
+                    <div className="pt-1">
+                      <Link
+                        to={`/t/members/${m.id}/posture/new`}
+                        className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-950 hover:bg-violet-100"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        画像の姿勢分析を行う
+                      </Link>
+                    </div>
+                  )}
+                </GlassCard>
               ))}
             </div>
           )}

@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, List, MapPin, RefreshCw, Users } from 'lucide-react';
+import { CalendarDays, CalendarPlus, List, MapPin, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { EventSummary } from '../../../shared/types';
@@ -12,7 +12,6 @@ export function EventsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // 新規作成モーダル
@@ -37,7 +36,6 @@ export function EventsPage() {
   }, []);
 
   const syncWithGoogle = useCallback(async () => {
-    setSyncing(true);
     try {
       const res = await api.post<{ pulled: number; pushed: number; configured: boolean }>('/events/sync-calendar');
       if (res.configured && (res.pulled > 0 || res.pushed > 0)) {
@@ -45,8 +43,6 @@ export function EventsPage() {
       }
     } catch {
       // 同期エラー時は既存のDBデータ表示を維持
-    } finally {
-      setSyncing(false);
     }
   }, [load]);
 
@@ -102,41 +98,29 @@ export function EventsPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('list')}
-            className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-              tab === 'list' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
-            }`}
-          >
-            <List className="h-4 w-4" />
-            イベント一覧
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('calendar');
-              void syncWithGoogle();
-            }}
-            className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-              tab === 'calendar' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
-            }`}
-          >
-            <CalendarDays className="h-4 w-4" />
-            カレンダー表示
-          </button>
-        </div>
-
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={syncing}
-          onClick={() => void syncWithGoogle()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-200 bg-white/85 px-3.5 py-2 text-xs font-extrabold text-slate-700 hover:bg-white disabled:opacity-60"
+          onClick={() => setTab('list')}
+          className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+            tab === 'list' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+          }`}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-          {syncing ? '同期中…' : 'カレンダー同期'}
+          <List className="h-4 w-4" />
+          イベント一覧
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTab('calendar');
+            void syncWithGoogle();
+          }}
+          className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+            tab === 'calendar' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+          }`}
+        >
+          <CalendarDays className="h-4 w-4" />
+          カレンダー表示
         </button>
       </div>
 

@@ -1,4 +1,4 @@
-import { CalendarPlus, MapPin, Pencil, UserPlus } from 'lucide-react';
+import { CalendarPlus, Camera, MapPin, Pencil, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { EventSummary, MemberListItem } from '../../../shared/types';
@@ -180,6 +180,11 @@ export function PersonalPage() {
                   </button>
                 </div>
                 <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
+                {ev.primaryMemberName && (
+                  <p className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-xs font-extrabold text-sky-900">
+                    顧客: {ev.primaryMemberName}
+                  </p>
+                )}
                 {ev.venue && (
                   <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
                     <MapPin className="h-4 w-4 shrink-0" />
@@ -188,9 +193,21 @@ export function PersonalPage() {
                 )}
                 {ev.description && <p className="text-sm font-bold text-slate-700">{ev.description}</p>}
               </div>
-              <Link to={`/t/events/${ev.id}`} className="block pt-1">
-                <Btn className="w-full">カルテ・姿勢・詳細へ</Btn>
-              </Link>
+              <div className="space-y-2 pt-1">
+                {ev.primaryMemberId && (
+                  <Link to={`/t/members/${ev.primaryMemberId}/posture/new?eventId=${ev.id}`} className="block">
+                    <Btn className="w-full">
+                      <Camera className="h-4 w-4" />
+                      画像の姿勢分析を行う
+                    </Btn>
+                  </Link>
+                )}
+                <Link to={`/t/events/${ev.id}`} className="block">
+                  <Btn variant="secondary" className="w-full">
+                    カルテ・詳細へ
+                  </Btn>
+                </Link>
+              </div>
             </GlassCard>
           ))}
         </div>
