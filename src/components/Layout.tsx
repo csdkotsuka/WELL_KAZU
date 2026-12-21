@@ -193,6 +193,9 @@ export function MemberLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     void refresh();
   }, [pathname, refresh]);
 
@@ -309,6 +312,11 @@ export function MemberLayout() {
               key={t.to}
               to={t.to}
               end={t.end}
+              onClick={() => {
+                window.scrollTo(0, 0);
+                document.documentElement.scrollTop = 0;
+                document.body.scrollTop = 0;
+              }}
               className={({ isActive }) =>
                 `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-extrabold transition ${
                   isActive
