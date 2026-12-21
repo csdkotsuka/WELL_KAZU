@@ -102,9 +102,11 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4 py-8">
       <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-900 text-2xl font-black text-white shadow-lg">
-          W
-        </div>
+        <img
+          src="/logo.png"
+          alt="WELL_KAZU"
+          className="mx-auto mb-3 h-20 w-20 rounded-3xl object-contain shadow-lg"
+        />
         <h1 className="text-3xl font-black tracking-tight text-slate-900">WELL_KAZU</h1>
         <p className="mt-1 text-base font-bold text-slate-700">健康体操・トレーニングサポート</p>
       </div>

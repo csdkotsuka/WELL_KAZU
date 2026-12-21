@@ -58,9 +58,7 @@ export function TherapistLayout() {
             </button>
 
             <Link to="/t" className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-lg font-black text-white">
-                W
-              </span>
+              <img src="/logo.png" alt="WELL_KAZU" className="h-10 w-10 rounded-xl object-contain shadow-xs" />
               <div>
                 <span className="block text-base font-black text-slate-900">WELL_KAZU</span>
                 <span className="block text-xs font-bold text-slate-700">理学療法士サポート</span>
@@ -231,9 +229,7 @@ export function MemberLayout() {
               <Menu className="h-6 w-6" />
             </button>
             <Link to="/m" className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-lg font-black text-white">
-                W
-              </span>
+              <img src="/logo.png" alt="WELL_KAZU" className="h-10 w-10 rounded-xl object-contain shadow-xs" />
               <div>
                 <span className="block text-base font-black text-slate-900">WELL_KAZU</span>
                 <span className="block text-xs font-bold text-slate-700">
