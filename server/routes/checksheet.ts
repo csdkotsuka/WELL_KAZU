@@ -61,6 +61,9 @@ checkSheetRoutes.put('/me/check-sheet/day/:day', requireMember, async (c) => {
   const uniqueItems = Array.from(new Set(body.items));
   const checkedDate =
     body.checkedDate !== undefined ? body.checkedDate : uniqueItems.length > 0 ? jstDate() : null;
+  if (checkedDate && checkedDate > jstDate()) {
+    fail(400, 'invalid_date', '未来の日付は選択できません');
+  }
 
   await c.env.DB.prepare(
     `INSERT INTO check_sheet_entries (id, member_id, day_number, checked_date, items, updated_at)

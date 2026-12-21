@@ -1,9 +1,10 @@
-import { Camera, Check, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
+import { Camera, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CHECK_SHEET_EXERCISES, RISK_TAGS } from '../../../shared/constants';
-import type { CheckSheetEntry, MemberCheckSheetSummary, MemberListItem } from '../../../shared/types';
+import { RISK_TAGS } from '../../../shared/constants';
+import type { MemberCheckSheetSummary, MemberListItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateJst } from '../../lib/format';
 
@@ -62,8 +63,6 @@ export function MembersPage() {
       setBusy(false);
     }
   }
-
-  const days = Array.from({ length: 30 }, (_, i) => i + 1);
 
   return (
     <div className="space-y-5">
@@ -279,93 +278,13 @@ export function MembersPage() {
         </>
       )}
 
-      {/* タブ2: 個人別チェック表（チェック部分のみ確認） */}
+      {/* タブ2: 個人別チェック表（統一ビュー・読み取り専用） */}
       {tab === 'checksheet' && (
-        <div className="space-y-3">
-          {loading ? (
-            <LoadingCard />
-          ) : (
-            checkSheets.map((s) => {
-              const entryMap = new Map<number, CheckSheetEntry>();
-              for (const e of s.entries) entryMap.set(e.dayNumber, e);
-
-              return (
-                <GlassCard key={s.memberId} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <Link
-                        to={`/t/members/${s.memberId}`}
-                        className="text-lg font-black text-slate-900 underline decoration-slate-400"
-                      >
-                        {s.memberName}
-                      </Link>
-                      {s.memberCode && <span className="ml-2 text-xs font-extrabold text-slate-600">{s.memberCode}</span>}
-                      {s.goalText && <p className="text-xs font-bold text-slate-700">目標: {s.goalText}</p>}
-                    </div>
-                    <div className="flex items-center gap-2 text-xs font-black">
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-950">
-                        2種目以上: {s.qualifiedDays} / 30日
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-800">
-                        記録日数: {s.completedDays}日
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 30日×4種目のチェック部分マトリクス（何日目が何月何日か表示） */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] border-collapse text-center text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-300 text-slate-700">
-                          <th className="py-1.5 pr-2 text-left font-black whitespace-nowrap">運動項目</th>
-                          {days.map((d) => {
-                            const cdate = entryMap.get(d)?.checkedDate;
-                            const md =
-                              cdate && cdate.length >= 10
-                                ? `${Number(cdate.slice(5, 7))}/${Number(cdate.slice(8, 10))}`
-                                : '';
-                            return (
-                              <th key={d} className="w-8 py-1 font-extrabold leading-tight">
-                                <span className="block">{d}</span>
-                                <span className="block text-[10px] font-bold text-slate-500">{md || '-'}</span>
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {CHECK_SHEET_EXERCISES.map((ex) => (
-                          <tr key={ex.id}>
-                            <td className="py-1.5 pr-2 text-left font-bold text-slate-900 whitespace-nowrap">
-                              {ex.num}. {ex.label}
-                            </td>
-                            {days.map((d) => {
-                              const done = entryMap.get(d)?.items.includes(ex.id) ?? false;
-                              return (
-                                <td key={d} className="py-1.5">
-                                  {done ? (
-                                    <span
-                                      aria-label={`${d}日目 ${ex.label} 実施`}
-                                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white"
-                                    >
-                                      <Check className="h-3 w-3" />
-                                    </span>
-                                  ) : (
-                                    <span className="text-slate-300">・</span>
-                                  )}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </GlassCard>
-              );
-            })
-          )}
-        </div>
+        loading ? (
+          <LoadingCard />
+        ) : (
+          <CheckSheetSummaryList summaries={checkSheets} />
+        )
       )}
     </div>
   );

@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Pencil,
-  Printer,
   QrCode,
   Send,
   ShieldAlert,
@@ -19,6 +18,7 @@ import type {
   BroadcastPreviewItem,
   EventDetail,
   Exercise,
+  MemberCheckSheetSummary,
   MemberListItem,
   Participant,
   ParticipantStatus,
@@ -32,6 +32,7 @@ import {
   VenueInputField,
 } from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
+import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateTimeJst } from '../../lib/format';
 
@@ -54,6 +55,7 @@ export function EventDetailPage() {
   const [groups, setGroups] = useState<RiskGroup[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [allMembers, setAllMembers] = useState<MemberListItem[]>([]);
+  const [checkSheets, setCheckSheets] = useState<MemberCheckSheetSummary[]>([]);
   const [tab, setTab] = useState<'participants' | 'progress' | 'risk' | 'broadcast' | 'edit'>('participants');
   const [showQr, setShowQr] = useState(false);
   const [addMemberId, setAddMemberId] = useState('');
@@ -85,13 +87,14 @@ export function EventDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, parts, grps, exs, mems, venues] = await Promise.all([
+      const [detail, parts, grps, exs, mems, venues, sheets] = await Promise.all([
         api.get<EventDetail>(`/events/${id}`),
         api.get<Participant[]>(`/events/${id}/participants`),
         api.get<RiskGroup[]>(`/events/${id}/risk-groups`),
         api.get<Exercise[]>('/exercises'),
         api.get<MemberListItem[]>('/members'),
         api.get<string[]>('/events/venues').catch(() => [] as string[]),
+        api.get<MemberCheckSheetSummary[]>('/check-sheets').catch(() => [] as MemberCheckSheetSummary[]),
       ]);
       setEv(detail);
       setPastVenues(venues);
@@ -99,6 +102,7 @@ export function EventDetailPage() {
       setGroups(grps);
       setExercises(exs);
       setAllMembers(mems);
+      setCheckSheets(sheets);
 
       // 編集フォームへ反映
       const s = isoToJstParts(detail.startAt);
@@ -271,7 +275,6 @@ export function EventDetailPage() {
   const checkinUrl = ev.checkinToken ? absUrl(`/q/e/${ev.checkinToken}`) : '';
   const participantIds = new Set(participants.map((p) => p.memberId));
   const addableMembers = allMembers.filter((m) => !participantIds.has(m.id));
-  const prescribedCount = participants.filter((p) => p.activePrescriptionId !== null).length;
 
   return (
     <div className="space-y-5">
@@ -338,7 +341,7 @@ export function EventDetailPage() {
                     aria-label="当日参加者を追加"
                     value={addMemberId}
                     onChange={(e) => setAddMemberId(e.target.value)}
-                    className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
+                    className="min-h-14 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
                   >
                     <option value="">既存顧客を追加…</option>
                     {addableMembers.map((m) => (
@@ -347,12 +350,17 @@ export function EventDetailPage() {
                       </option>
                     ))}
                   </select>
-                  <Btn variant="secondary" disabled={!addMemberId} onClick={() => void addParticipant()}>
+                  <Btn
+                    variant="secondary"
+                    className="min-h-14"
+                    disabled={!addMemberId}
+                    onClick={() => void addParticipant()}
+                  >
                     出席で追加
                   </Btn>
                 </>
               )}
-              <Btn onClick={() => setShowNewMember(true)}>
+              <Btn className="min-h-14" onClick={() => setShowNewMember(true)}>
                 <UserPlus className="h-4 w-4" />
                 新規顧客を登録
               </Btn>
@@ -410,85 +418,34 @@ export function EventDetailPage() {
         </GlassCard>
       )}
 
-      {/* タブ2: 自主トレ チェックリスト進捗 */}
-      {tab === 'progress' && (
-        <GlassCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-                <ClipboardCheck className="h-5 w-5 text-sky-700" />
-                参加者の自主トレ チェックリスト進捗（直近7日間）
-              </h2>
-              <p className="text-sm font-bold text-slate-700">
-                処方配布済み: {prescribedCount} / {participants.length} 名（紙印刷・アプリ両方に対応）
-              </p>
-            </div>
-            <Btn variant="secondary" onClick={() => setTab('broadcast')}>
-              復習メニューを配信・印刷する
-            </Btn>
+      {/* タブ2: 参加者のチェックリスト進捗（顧客一覧・顧客画面と統一） */}
+      {tab === 'progress' && (() => {
+        const participantIds = new Set(participants.map((p) => p.memberId));
+        const eventCheckSheets = checkSheets.filter((s) => participantIds.has(s.memberId));
+        return (
+          <div className="space-y-4">
+            <GlassCard className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                  <ClipboardCheck className="h-5 w-5 text-sky-700" />
+                  参加者のチェックリスト進捗（統一表示）
+                </h2>
+                <p className="text-sm font-bold text-slate-700">
+                  複数イベント参加の方も1つのチェック表にまとめて表示しています（開始日は最初の記録から）。
+                </p>
+              </div>
+              <Btn variant="secondary" onClick={() => setTab('broadcast')}>
+                復習メニューを配信・印刷する
+              </Btn>
+            </GlassCard>
+
+            <CheckSheetSummaryList
+              summaries={eventCheckSheets}
+              emptyText="まだ参加者のチェックリスト記録がありません。"
+            />
           </div>
-
-          {participants.length === 0 ? (
-            <p className="py-4 text-center text-sm font-bold text-slate-600">まだ参加者が登録されていません。</p>
-          ) : (
-            <ul className="space-y-3">
-              {participants.map((p) => {
-                const ratio = Math.min(100, Math.round((p.checklistDoneDays7 / 7) * 100));
-                return (
-                  <li key={p.memberId} className="rounded-2xl border border-slate-200 bg-white/95 p-4 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link to={`/t/members/${p.memberId}`} className="text-lg font-black text-slate-900 underline">
-                          {p.name}
-                        </Link>
-                        {p.activePrescriptionTitle ? (
-                          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-extrabold text-sky-900">
-                            {p.activePrescriptionTitle}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold text-slate-600">
-                            自主トレ未処方
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {p.activePrescriptionId && (
-                          <Link
-                            to={`/print/prescriptions/${p.activePrescriptionId}`}
-                            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-900 hover:bg-slate-50"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            持ち帰り用紙(A4)
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-sm font-bold text-slate-800">
-                      <div className="flex-1 min-w-[160px]">
-                        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all"
-                            style={{ width: `${ratio}%` }}
-                          />
-                        </div>
-                      </div>
-                      <span className="whitespace-nowrap font-black text-slate-900">
-                        {p.checklistDoneDays7} / 7 日達成
-                      </span>
-                      <span className="text-xs text-slate-600">
-                        最終記録: {p.checklistLastDate ?? '未記録'}
-                        {p.checklistLatestPain !== null ? ` / 痛みNRS ${p.checklistLatestPain}` : ''}
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </GlassCard>
-      )}
+        );
+      })()}
 
       {/* タブ3: リスク・症状別グループ */}
       {tab === 'risk' && (
