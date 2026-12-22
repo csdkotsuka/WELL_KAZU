@@ -1,6 +1,11 @@
 import { Hono } from 'hono';
-import { dailyConditionInputSchema, periodicEvalInputSchema } from '../../shared/schemas';
-import type { DailyConditionLog, PeriodicEvaluation } from '../../shared/types';
+import {
+  dailyConditionInputSchema,
+  machineLoadUpsertSchema,
+  periodicEvalInputSchema,
+  ptEvalInputSchema,
+} from '../../shared/schemas';
+import type { DailyConditionLog, MachineLoadLog, PeriodicEvaluation, PtEvalRecord } from '../../shared/types';
 import type { AppEnv } from '../env';
 import { requireMember, requireTherapist } from '../lib/auth';
 import { fail, jstDate, nowIso, parseBody, uid } from '../lib/util';
@@ -211,4 +216,102 @@ wellnessRoutes.delete('/evaluations/:evalId', requireTherapist, async (c) => {
   const evalId = c.req.param('evalId');
   await c.env.DB.prepare('DELETE FROM periodic_evaluations WHERE id = ?').bind(evalId).run();
   return c.json({ data: { deleted: true } });
+});
+
+// ---------- パーソナル: 理学的検査メモ（PT評価） ----------
+wellnessRoutes.get('/members/:id/pt-evals', requireTherapist, async (c) => {
+  const memberId = c.req.param('id');
+  const rows = await c.env.DB.prepare(
+    'SELECT id, member_id, event_id, eval_date, note, created_at FROM personal_pt_evals WHERE member_id = ? ORDER BY eval_date DESC, created_at DESC',
+  )
+    .bind(memberId)
+    .all<{ id: string; member_id: string; event_id: string | null; eval_date: string; note: string; created_at: string }>()
+    .catch(() => ({ results: [] }));
+
+  const data: PtEvalRecord[] = rows.results.map((r) => ({
+    id: r.id,
+    memberId: r.member_id,
+    eventId: r.event_id,
+    evalDate: r.eval_date,
+    note: r.note,
+    createdAt: r.created_at,
+  }));
+  return c.json({ data });
+});
+
+wellnessRoutes.post('/members/:id/pt-evals', requireTherapist, async (c) => {
+  const user = c.get('user');
+  const memberId = c.req.param('id');
+  const body = await parseBody(c, ptEvalInputSchema);
+  const id = uid();
+  const now = nowIso();
+  await c.env.DB.prepare(
+    'INSERT INTO personal_pt_evals (id, member_id, event_id, eval_date, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
+    .bind(id, memberId, body.eventId ?? null, body.evalDate, body.note, user.id, now)
+    .run();
+
+  const data: PtEvalRecord = {
+    id,
+    memberId,
+    eventId: body.eventId ?? null,
+    evalDate: body.evalDate,
+    note: body.note,
+    createdAt: now,
+  };
+  return c.json({ data }, 201);
+});
+
+wellnessRoutes.delete('/members/:id/pt-evals/:evalId', requireTherapist, async (c) => {
+  await c.env.DB.prepare('DELETE FROM personal_pt_evals WHERE id = ? AND member_id = ?')
+    .bind(c.req.param('evalId'), c.req.param('id'))
+    .run();
+  return c.json({ data: { deleted: true } });
+});
+
+// ---------- パーソナル: トレーニングマシン負荷記録（PSPO主要マシン） ----------
+wellnessRoutes.get('/members/:id/machine-loads', requireTherapist, async (c) => {
+  const memberId = c.req.param('id');
+  const rows = await c.env.DB.prepare(
+    'SELECT machine_id, log_date, load_value, updated_at FROM machine_load_logs WHERE member_id = ? ORDER BY log_date ASC',
+  )
+    .bind(memberId)
+    .all<{ machine_id: string; log_date: string; load_value: string; updated_at: string }>()
+    .catch(() => ({ results: [] }));
+
+  const data: MachineLoadLog[] = rows.results.map((r) => ({
+    machineId: r.machine_id,
+    logDate: r.log_date,
+    loadValue: r.load_value,
+    updatedAt: r.updated_at,
+  }));
+  return c.json({ data });
+});
+
+wellnessRoutes.put('/members/:id/machine-loads', requireTherapist, async (c) => {
+  const memberId = c.req.param('id');
+  const body = await parseBody(c, machineLoadUpsertSchema);
+  const now = nowIso();
+
+  if (body.loadValue === '') {
+    await c.env.DB.prepare(
+      'DELETE FROM machine_load_logs WHERE member_id = ? AND machine_id = ? AND log_date = ?',
+    )
+      .bind(memberId, body.machineId, body.logDate)
+      .run();
+  } else {
+    await c.env.DB.prepare(
+      `INSERT INTO machine_load_logs (id, member_id, machine_id, log_date, load_value, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(member_id, machine_id, log_date) DO UPDATE SET
+         load_value = excluded.load_value,
+         updated_at = excluded.updated_at`,
+    )
+      .bind(uid(), memberId, body.machineId, body.logDate, body.loadValue, now)
+      .run();
+  }
+
+  return c.json({
+    data: { machineId: body.machineId, logDate: body.logDate, loadValue: body.loadValue, updatedAt: now },
+  });
 });

@@ -250,3 +250,27 @@ export const CHECK_SHEET_MILESTONES: Record<number, string> = {
   25: 'あともう少し！',
   30: '30日達成！おめでとう！',
 };
+
+// ---------- 愛媛県 PSPO 主要トレーニングマシン一覧 ----------
+export interface MachineDefinition {
+  id: string;
+  name: string;
+  category: '上半身' | '下半身' | '体幹';
+}
+
+export const PSPO_MACHINES: readonly MachineDefinition[] = [
+  { id: 'chest_press', name: 'チェストプレス', category: '上半身' },
+  { id: 'pec_fly', name: 'ペックフライ / リアデルト', category: '上半身' },
+  { id: 'lat_pulldown', name: 'ラットプルダウン', category: '上半身' },
+  { id: 'seated_row', name: 'シーテッドロウ', category: '上半身' },
+  { id: 'shoulder_press', name: 'ショルダープレス', category: '上半身' },
+  { id: 'leg_press', name: 'レッグプレス', category: '下半身' },
+  { id: 'leg_extension', name: 'レッグエクステンション', category: '下半身' },
+  { id: 'leg_curl', name: 'レッグカール', category: '下半身' },
+  { id: 'hip_abduction', name: 'ヒップアブダクション（外転）', category: '下半身' },
+  { id: 'hip_adduction', name: 'ヒップアダクション（内転）', category: '下半身' },
+  { id: 'abdominal', name: 'アブドミナルクランチ', category: '体幹' },
+  { id: 'rotary_torso', name: 'ロータリートーソ', category: '体幹' },
+  { id: 'lower_back', name: 'ローワーバック（背筋）', category: '体幹' },
+  { id: 'smith_machine', name: 'スミスマシン', category: '下半身' },
+];

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { aiCompareSchema, aiPostureSchema, postureInputSchema, postureReportInputSchema } from '../../shared/schemas';
-import type { PostureAssessment, PostureReport } from '../../shared/types';
+import type { MemberPostureView, PostureAssessment, PostureReport } from '../../shared/types';
 import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
 import { fail, mediaUrl, nowIso, parseBody, parseJson, uid } from '../lib/util';
 import { analyzePosture, comparePosture } from '../services/ai';
@@ -247,6 +247,34 @@ postureRoutes.get('/members/:id/postures', requireTherapist, async (c) => {
     .bind(c.req.param('id'))
     .all<PostureRow>();
   return c.json({ data: rows.results.map(mapPosture) });
+});
+
+// 本人向け: 分析済みを含む自分の姿勢評価をリアルタイムで取得（PT専用詳細・リスクタグは除外）
+postureRoutes.get('/me/postures', requireMember, async (c) => {
+  const user = c.get('user');
+  const rows = await c.env.DB.prepare(
+    'SELECT * FROM posture_assessments WHERE member_id = ? ORDER BY created_at DESC LIMIT 20',
+  )
+    .bind(user.id)
+    .all<PostureRow>();
+
+  const list: MemberPostureView[] = rows.results.map((r) => {
+    const mapped = mapPosture(r);
+    return {
+      id: mapped.id,
+      phase: mapped.phase,
+      frontImageUrl: mapped.frontImageUrl,
+      sideImageUrl: mapped.sideImageUrl,
+      backImageUrl: mapped.backImageUrl,
+      raiseFrontImageUrl: mapped.raiseFrontImageUrl,
+      raiseSideImageUrl: mapped.raiseSideImageUrl,
+      raiseBackImageUrl: mapped.raiseBackImageUrl,
+      summaryMember: mapped.analysis?.summaryMember ?? null,
+      scores: mapped.analysis?.scores ?? null,
+      createdAt: mapped.createdAt,
+    };
+  });
+  return c.json({ data: list });
 });
 
 async function loadPostureReport(db: D1Database, reportId: string): Promise<PostureReport | null> {

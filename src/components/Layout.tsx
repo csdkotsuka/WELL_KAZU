@@ -19,7 +19,7 @@ import { useAuth } from '../lib/authContext';
 
 export function TherapistLayout() {
   const { me, refresh, logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -162,18 +162,22 @@ export function TherapistLayout() {
       >
         {mainNav.map((it) => {
           const Icon = it.icon;
+          const isFromPersonal = search.includes('from=personal') && pathname.startsWith('/t/events/');
           return (
             <NavLink
               key={it.to}
               to={it.to}
               end={it.end}
-              className={({ isActive }) =>
-                `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-sm font-extrabold transition ${
-                  isActive
+              className={({ isActive }) => {
+                const active = isFromPersonal
+                  ? it.to === '/t/personal'
+                  : isActive;
+                return `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-sm font-extrabold transition ${
+                  active
                     ? 'bg-gradient-to-br from-orange-600/95 to-amber-700/95 text-white shadow-md shadow-orange-800/25'
                     : 'text-slate-900/85 hover:bg-white/50'
-                }`
-              }
+                }`;
+              }}
             >
               <Icon className="h-5 w-5" />
               <span>{it.label}</span>

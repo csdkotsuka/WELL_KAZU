@@ -264,10 +264,28 @@ const metricScores = z.object({
 
 export const aiPostureSchema = z.object({
   scores: metricScores.describe('各指標の偏位スコア。0=理想的、10=著しい偏位'),
-  findings: z.array(z.string()).describe('セラピスト向けの所見（日本語・簡潔に）'),
+  findings: z.array(z.string()).describe('セラピスト向けの所見一覧（日本語・簡潔に）'),
   riskTags: z.array(riskTagSuggestion),
+  summaryMember: z.string().describe('本人向け・専門用語を避けた平易で前向きな概要（3〜5文）').optional(),
+  ptDetail: z.string().describe('PT向け詳細分析：衣服着用で断定不可の前提を明記しつつ、運動連鎖・筋バランス推測・代償動作の可能性を具体的に詳述').optional(),
+  suspectedTightMuscles: z.array(z.string()).describe('短縮・過緊張が疑われる筋群').optional(),
+  suspectedWeakMuscles: z.array(z.string()).describe('筋力低下・抑制が疑われる筋群').optional(),
+  recommendedChecks: z.array(z.string()).describe('PTが確認すべき理学的検査・触診・ROM/MMT').optional(),
+  recommendedExercises: z.array(z.string()).describe('推奨する介入・エクササイズの方向性').optional(),
 });
 export type AiPosture = z.infer<typeof aiPostureSchema>;
+
+export const ptEvalInputSchema = z.object({
+  eventId: z.string().nullable().optional(),
+  evalDate: isoDate,
+  note: z.string().trim().min(1, '評価内容を入力してください').max(5000),
+});
+
+export const machineLoadUpsertSchema = z.object({
+  machineId: z.string().trim().min(1).max(60),
+  logDate: isoDate,
+  loadValue: z.string().trim().max(20),
+});
 
 export const aiCompareSchema = z.object({
   commentMember: z.string().describe('参加者向け。専門用語を避けた、やさしく前向きな日本語で3〜4文'),

@@ -34,6 +34,7 @@ import {
 } from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
+import { MachineLoadMatrixTab, PtPhysicalExamTab } from '../../components/wellness/PersonalPtTabs';
 import { ApiClientError, api } from '../../lib/api';
 import { absUrl, formatDateTimeJst } from '../../lib/format';
 
@@ -58,7 +59,7 @@ export function EventDetailPage() {
   const [allMembers, setAllMembers] = useState<MemberListItem[]>([]);
   const [checkSheets, setCheckSheets] = useState<MemberCheckSheetSummary[]>([]);
   const [checkSheetCatalog, setCheckSheetCatalog] = useState<CheckSheetCatalogItem[]>([]);
-  const [tab, setTab] = useState<'participants' | 'progress' | 'risk' | 'broadcast' | 'edit'>('participants');
+  const [tab, setTab] = useState<'participants' | 'progress' | 'risk' | 'broadcast' | 'edit' | 'pt_eval' | 'machines'>('participants');
   const [showQr, setShowQr] = useState(false);
   const [addMemberId, setAddMemberId] = useState('');
   const [showNewMember, setShowNewMember] = useState(false);
@@ -307,16 +308,23 @@ export function EventDetailPage() {
 
       <ErrorBanner message={err} />
 
-      {/* タブ切り替え（イベント内で編集・参加者・進捗確認が完結） */}
+      {/* タブ切り替え（パーソナルでは理学的検査・マシン負荷を表示し、リスク別グループ・イベント情報編集は非表示） */}
       <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ['participants', `参加者 (${participants.length})`],
-            ['progress', `チェックリスト進捗`],
-            ['risk', 'リスク別グループ'],
-            ['broadcast', '復習メニュー'],
-            ['edit', 'イベント情報編集'],
-          ] as const
+        {(ev.type === 'personal'
+          ? ([
+              ['participants', `対象者 (${participants.length})`],
+              ['pt_eval', '理学的検査'],
+              ['machines', 'マシン負荷'],
+              ['progress', 'チェックリスト進捗'],
+              ['broadcast', '復習メニュー'],
+            ] as const)
+          : ([
+              ['participants', `参加者 (${participants.length})`],
+              ['progress', `チェックリスト進捗`],
+              ['risk', 'リスク別グループ'],
+              ['broadcast', '復習メニュー'],
+              ['edit', 'イベント情報編集'],
+            ] as const)
         ).map(([k, label]) => (
           <button
             key={k}
@@ -335,6 +343,28 @@ export function EventDetailPage() {
           </button>
         ))}
       </div>
+
+      {/* タブ: 理学的検査（パーソナル専用） */}
+      {tab === 'pt_eval' && ev.type === 'personal' && (
+        participants[0] ? (
+          <PtPhysicalExamTab memberId={participants[0].memberId} eventId={ev.id} />
+        ) : (
+          <GlassCard className="p-6 text-center text-sm font-bold text-slate-700">
+            先に対象者を登録すると、理学的検査を記録できます。
+          </GlassCard>
+        )
+      )}
+
+      {/* タブ: マシン負荷（パーソナル専用） */}
+      {tab === 'machines' && ev.type === 'personal' && (
+        participants[0] ? (
+          <MachineLoadMatrixTab memberId={participants[0].memberId} />
+        ) : (
+          <GlassCard className="p-6 text-center text-sm font-bold text-slate-700">
+            先に対象者を登録すると、マシン負荷を記録できます。
+          </GlassCard>
+        )
+      )}
 
       {/* タブ1: 参加者・ワンタップ出欠 */}
       {tab === 'participants' && (

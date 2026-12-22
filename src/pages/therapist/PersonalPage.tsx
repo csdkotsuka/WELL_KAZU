@@ -210,7 +210,7 @@ export function PersonalPage() {
                     </Btn>
                   </Link>
                 )}
-                <Link to={`/t/events/${ev.id}`} className="block">
+                <Link to={`/t/events/${ev.id}?from=personal`} className="block">
                   <Btn variant="secondary" className="w-full">
                     カルテ・詳細へ
                   </Btn>

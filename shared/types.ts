@@ -306,6 +306,36 @@ export interface PostureReport {
   createdAt: string;
 }
 
+export interface MemberPostureView {
+  id: string;
+  phase: 'before' | 'after' | 'single';
+  frontImageUrl: string | null;
+  sideImageUrl: string | null;
+  backImageUrl: string | null;
+  raiseFrontImageUrl: string | null;
+  raiseSideImageUrl: string | null;
+  raiseBackImageUrl: string | null;
+  summaryMember: string | null;
+  scores: AiPosture['scores'] | null;
+  createdAt: string;
+}
+
+export interface PtEvalRecord {
+  id: string;
+  memberId: string;
+  eventId: string | null;
+  evalDate: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface MachineLoadLog {
+  machineId: string;
+  logDate: string;
+  loadValue: string;
+  updatedAt: string;
+}
+
 export interface FeedComment {
   id: string;
   postId: string;

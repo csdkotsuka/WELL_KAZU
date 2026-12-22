@@ -1,7 +1,6 @@
 import { Camera, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { RISK_TAGS } from '../../../shared/constants';
 import type { CheckSheetCatalogItem, MemberCheckSheetSummary, MemberListItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
@@ -16,7 +15,6 @@ export function MembersPage() {
   const [catalog, setCatalog] = useState<CheckSheetCatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [tag, setTag] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -31,7 +29,6 @@ export function MembersPage() {
     try {
       const p = new URLSearchParams();
       if (q) p.set('q', q);
-      if (tag) p.set('tag', tag);
       const qs = p.toString();
       const [mems, sheets, cat] = await Promise.all([
         api.get<MemberListItem[]>(`/members${qs ? `?${qs}` : ''}`),
@@ -51,7 +48,7 @@ export function MembersPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tag]);
+  }, []);
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -198,32 +195,6 @@ export function MembersPage() {
               </div>
               <Btn type="submit">検索</Btn>
             </form>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setTag('')}
-                className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
-                  tag === '' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white' : 'bg-white text-slate-800'
-                }`}
-              >
-                すべて
-              </button>
-              {RISK_TAGS.map((t) => (
-                <button
-                  key={t.code}
-                  type="button"
-                  onClick={() => setTag(t.code)}
-                  className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
-                    tag === t.code
-                      ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white'
-                      : 'bg-white text-slate-800'
-                  }`}
-                >
-                  {t.icon} {t.label}
-                </button>
-              ))}
-            </div>
           </GlassCard>
 
           {loading ? (

@@ -290,13 +290,86 @@ export function PostureCapturePage() {
             </div>
 
             {h.analysis && (
-              <div className="space-y-2 rounded-2xl bg-slate-50 p-3">
-                <p className="text-xs font-extrabold text-slate-700">AI所見（参考情報）</p>
-                <ul className="list-disc space-y-1 pl-5 text-sm font-bold text-slate-800">
-                  {h.analysis.findings.map((f, idx) => (
-                    <li key={idx}>{f}</li>
-                  ))}
-                </ul>
+              <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                <p className="text-xs font-black text-slate-700">AI所見（参考情報・最終判断はPTが行ってください）</p>
+
+                {h.analysis.ptDetail && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-xs font-black text-orange-900">PT向け詳細考察（衣服下の可能性・運動連鎖を含む）</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed font-bold text-slate-900">
+                      {h.analysis.ptDetail}
+                    </p>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-xs font-black text-slate-700">主な観察所見</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm font-bold text-slate-800">
+                    {h.analysis.findings.map((f, idx) => (
+                      <li key={idx}>{f}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {(h.analysis.suspectedTightMuscles?.length || h.analysis.suspectedWeakMuscles?.length) ? (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {h.analysis.suspectedTightMuscles && h.analysis.suspectedTightMuscles.length > 0 && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                        <p className="text-xs font-black text-amber-950">硬さが疑われる筋</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs font-bold text-slate-900">
+                          {h.analysis.suspectedTightMuscles.map((m, idx) => (
+                            <li key={idx}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {h.analysis.suspectedWeakMuscles && h.analysis.suspectedWeakMuscles.length > 0 && (
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+                        <p className="text-xs font-black text-sky-950">弱化・促通が望まれる筋</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs font-bold text-slate-900">
+                          {h.analysis.suspectedWeakMuscles.map((m, idx) => (
+                            <li key={idx}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+
+                {(h.analysis.recommendedChecks?.length || h.analysis.recommendedExercises?.length) ? (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {h.analysis.recommendedChecks && h.analysis.recommendedChecks.length > 0 && (
+                      <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3">
+                        <p className="text-xs font-black text-violet-950">追加で確認したい理学的検査</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs font-bold text-slate-900">
+                          {h.analysis.recommendedChecks.map((m, idx) => (
+                            <li key={idx}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {h.analysis.recommendedExercises && h.analysis.recommendedExercises.length > 0 && (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                        <p className="text-xs font-black text-emerald-950">推奨アプローチ・エクササイズ</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs font-bold text-slate-900">
+                          {h.analysis.recommendedExercises.map((m, idx) => (
+                            <li key={idx}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+
+                {h.analysis.summaryMember && (
+                  <div className="rounded-xl border border-orange-200 bg-orange-50/80 p-3">
+                    <p className="text-xs font-black text-orange-950">ご本人ページへの表示内容（平易な概要）</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed font-bold text-slate-900">
+                      {h.analysis.summaryMember}
+                    </p>
+                  </div>
+                )}
+
                 {h.analysis.riskTags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {h.analysis.riskTags.map((t) => (
