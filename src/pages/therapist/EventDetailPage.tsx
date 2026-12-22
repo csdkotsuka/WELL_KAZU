@@ -320,7 +320,7 @@ export function EventDetailPage() {
             }}
             className={`min-h-12 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
               tab === k
-                ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                 : 'bg-white/85 text-slate-900 hover:bg-white'
             }`}
           >
@@ -372,7 +372,7 @@ export function EventDetailPage() {
               <li
                 key={p.memberId}
                 onClick={() => nav(`/t/members/${p.memberId}`)}
-                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-sky-600"
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 p-4 transition hover:border-orange-600"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -552,7 +552,7 @@ export function EventDetailPage() {
                   <label
                     key={ex.id}
                     className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border p-3 ${
-                      checked ? 'border-sky-600 bg-sky-50/40' : 'border-slate-200 bg-white/60'
+                      checked ? 'border-orange-600 bg-orange-50/50' : 'border-slate-200 bg-white/60'
                     }`}
                   >
                     <input
@@ -563,7 +563,7 @@ export function EventDetailPage() {
                           prev.includes(ex.id) ? prev.filter((x) => x !== ex.id) : [...prev, ex.id],
                         )
                       }
-                      className="mt-1 h-5 w-5 accent-sky-600"
+                      className="mt-1 h-5 w-5 accent-orange-600"
                     />
                     <div>
                       <p className="text-sm font-black text-slate-900">{ex.name}</p>

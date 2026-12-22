@@ -204,7 +204,7 @@ export function MemberDetailPage() {
             }}
             className={`min-h-12 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
               tab === k
-                ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                 : 'bg-white/85 text-slate-900 hover:bg-white'
             }`}
           >
@@ -666,7 +666,7 @@ export function MemberDetailPage() {
                   onClick={() => setFilterKind(k)}
                   className={`min-h-9 rounded-full px-3 py-1 text-xs font-extrabold ${
                     filterKind === k
-                      ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
+                      ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white'
                       : 'bg-white text-slate-800'
                   }`}
                 >

@@ -78,7 +78,7 @@ export function MemberCommunityPage() {
           onClick={() => setTab('feed')}
           className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-3 text-lg font-black transition ${
             tab === 'feed'
-              ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
               : 'text-slate-800 hover:bg-white'
           }`}
         >
@@ -93,7 +93,7 @@ export function MemberCommunityPage() {
           onClick={() => setTab('chat')}
           className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-3 text-lg font-black transition ${
             tab === 'chat'
-              ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
               : 'text-slate-800 hover:bg-white'
           }`}
         >
@@ -114,7 +114,7 @@ export function MemberCommunityPage() {
               onClick={() => setScope('all')}
               className={`min-h-12 rounded-2xl border-2 px-4 text-base font-black transition ${
                 scope === 'all'
-                  ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                   : 'border-slate-300 bg-white/90 text-slate-900 hover:bg-white'
               }`}
             >
@@ -126,7 +126,7 @@ export function MemberCommunityPage() {
               onClick={() => setScope('same')}
               className={`inline-flex min-h-12 items-center gap-1.5 rounded-2xl border-2 px-4 text-base font-black transition ${
                 scope === 'same'
-                  ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                   : 'border-slate-300 bg-white/90 text-slate-900 hover:bg-white'
               }`}
             >
@@ -191,7 +191,7 @@ export function MemberCommunityPage() {
                       aria-haspopup="dialog"
                       className={`inline-flex min-h-12 items-center gap-2 rounded-2xl border-2 px-5 py-2.5 text-base font-black transition active:scale-[0.98] ${
                         hasCheered
-                          ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                          ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                           : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
                       }`}
                     >

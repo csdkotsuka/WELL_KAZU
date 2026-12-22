@@ -227,7 +227,7 @@ export function CheckSheetCard() {
                 className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 text-left transition ${
                   done
                     ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
-                    : 'border-slate-300 bg-white text-slate-900 hover:border-sky-600'
+                    : 'border-slate-300 bg-white text-slate-900 hover:border-orange-600'
                 }`}
               >
                 <span className="text-lg font-black">

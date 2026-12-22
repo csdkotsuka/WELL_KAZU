@@ -214,7 +214,7 @@ export function EventCalendarView({
               onClick={() => setViewMode('month')}
               className={`min-h-11 rounded-full px-4 py-2 text-sm font-extrabold transition ${
                 viewMode === 'month'
-                  ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                   : 'text-slate-700'
               }`}
             >
@@ -225,7 +225,7 @@ export function EventCalendarView({
               onClick={() => setViewMode('week')}
               className={`min-h-11 rounded-full px-4 py-2 text-sm font-extrabold transition ${
                 viewMode === 'week'
-                  ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                   : 'text-slate-700'
               }`}
             >
@@ -277,7 +277,7 @@ export function EventCalendarView({
                       onClick={() => handleSelectDay(ymd, dayEvents.length > 0)}
                       className={`flex min-h-20 flex-col items-stretch rounded-2xl border p-1 text-left transition sm:min-h-24 sm:p-1.5 ${
                         isSelected
-                          ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-md'
+                          ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-md'
                           : isToday
                             ? 'border-sky-400 bg-sky-50/70 text-slate-900'
                             : inMonth
@@ -355,7 +355,7 @@ export function EventCalendarView({
                         onClick={() => handleSelectDay(ymd, (eventsByDay.get(ymd) ?? []).length > 0)}
                         className={`flex flex-col items-center rounded-xl py-1.5 text-xs font-black transition ${
                           isSelected
-                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
+                            ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white'
                             : isToday
                               ? 'bg-sky-100 text-sky-950'
                               : 'text-slate-800 hover:bg-slate-100'
@@ -436,7 +436,7 @@ export function EventCalendarView({
                   key={ev.id}
                   onClick={() => onSelectEvent?.(ev)}
                   className={`space-y-2 rounded-2xl border border-slate-200 bg-white/95 p-4 ${
-                    onSelectEvent ? 'cursor-pointer hover:border-sky-600' : ''
+                    onSelectEvent ? 'cursor-pointer hover:border-orange-600' : ''
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">

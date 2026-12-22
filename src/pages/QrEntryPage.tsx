@@ -243,7 +243,7 @@ export function QrEntryPage({ mode }: { mode: 'event' | 'invite' }) {
                   onClick={() => setEntryTab('existing')}
                   className={`flex min-h-14 items-center justify-center gap-1.5 rounded-2xl px-2 text-base font-black transition ${
                     entryTab === 'existing'
-                      ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                      ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                       : 'text-slate-800'
                   }`}
                 >
@@ -255,7 +255,7 @@ export function QrEntryPage({ mode }: { mode: 'event' | 'invite' }) {
                   onClick={() => setEntryTab('new')}
                   className={`flex min-h-14 items-center justify-center gap-1.5 rounded-2xl px-2 text-base font-black transition ${
                     entryTab === 'new'
-                      ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                      ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                       : 'text-slate-800'
                   }`}
                 >
@@ -298,7 +298,7 @@ export function QrEntryPage({ mode }: { mode: 'event' | 'invite' }) {
                           type="button"
                           disabled={busy}
                           onClick={() => void onExistingCheckin(m.id)}
-                          className="flex min-h-14 items-center justify-between rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left transition hover:border-sky-600 disabled:opacity-50"
+                          className="flex min-h-14 items-center justify-between rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left transition hover:border-orange-600 disabled:opacity-50"
                         >
                           <span className="text-lg font-black text-slate-900">{m.name}</span>
                           {m.memberCode && <span className="text-xs font-extrabold text-slate-600">{m.memberCode}</span>}

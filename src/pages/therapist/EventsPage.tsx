@@ -144,7 +144,7 @@ export function EventsPage() {
           type="button"
           onClick={() => setTab('list')}
           className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-            tab === 'list' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+            tab === 'list' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm' : 'bg-white/85 text-slate-900'
           }`}
         >
           <List className="h-4 w-4" />
@@ -157,7 +157,7 @@ export function EventsPage() {
             void syncWithGoogle();
           }}
           className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
-            tab === 'calendar' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'bg-white/85 text-slate-900'
+            tab === 'calendar' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm' : 'bg-white/85 text-slate-900'
           }`}
         >
           <CalendarDays className="h-4 w-4" />

@@ -217,7 +217,7 @@ export function MemberSettingsPage() {
                   onClick={() => setFontScale(k)}
                   className={`min-h-14 rounded-2xl border-2 font-black transition ${
                     fontScale === k
-                      ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                      ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                       : 'border-slate-300 bg-white text-slate-900'
                   }`}
                 >
@@ -324,7 +324,7 @@ export function MemberSettingsPage() {
                     onClick={() => toggleChip(painAreas, area, setPainAreas)}
                     className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
                       active
-                        ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                        ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                         : 'border-slate-300 bg-white text-slate-900'
                     }`}
                   >
@@ -347,7 +347,7 @@ export function MemberSettingsPage() {
                     onClick={() => toggleChip(medicalHistory, h, setMedicalHistory)}
                     className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
                       active
-                        ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                        ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                         : 'border-slate-300 bg-white text-slate-900'
                     }`}
                   >

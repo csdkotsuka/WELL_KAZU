@@ -88,7 +88,7 @@ export function MembersPage() {
           onClick={() => setTab('list')}
           className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
             tab === 'list'
-              ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
               : 'bg-white/85 text-slate-900 hover:bg-white'
           }`}
         >
@@ -100,7 +100,7 @@ export function MembersPage() {
           onClick={() => setTab('checksheet')}
           className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
             tab === 'checksheet'
-              ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+              ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
               : 'bg-white/85 text-slate-900 hover:bg-white'
           }`}
         >
@@ -202,7 +202,7 @@ export function MembersPage() {
                 type="button"
                 onClick={() => setTag('')}
                 className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
-                  tag === '' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white' : 'bg-white text-slate-800'
+                  tag === '' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white' : 'bg-white text-slate-800'
                 }`}
               >
                 すべて
@@ -214,7 +214,7 @@ export function MembersPage() {
                   onClick={() => setTag(t.code)}
                   className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
                     tag === t.code
-                      ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
+                      ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white'
                       : 'bg-white text-slate-800'
                   }`}
                 >
@@ -229,7 +229,7 @@ export function MembersPage() {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {members.map((m) => (
-                <GlassCard key={m.id} className="flex h-full flex-col justify-between space-y-2 transition hover:border-sky-600">
+                <GlassCard key={m.id} className="flex h-full flex-col justify-between space-y-2 transition hover:border-orange-600">
                   <Link to={`/t/members/${m.id}`} className="block space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>

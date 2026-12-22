@@ -119,7 +119,7 @@ export function MemberEventsPage() {
           type="button"
           onClick={() => setTab('list')}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl text-base font-black transition ${
-            tab === 'list' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'text-slate-800'
+            tab === 'list' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm' : 'text-slate-800'
           }`}
         >
           <List className="h-5 w-5" />
@@ -132,7 +132,7 @@ export function MemberEventsPage() {
             void syncWithGoogle();
           }}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl text-base font-black transition ${
-            tab === 'calendar' ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm' : 'text-slate-800'
+            tab === 'calendar' ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm' : 'text-slate-800'
           }`}
         >
           <CalendarDays className="h-5 w-5" />

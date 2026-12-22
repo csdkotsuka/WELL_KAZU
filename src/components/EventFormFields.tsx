@@ -129,7 +129,7 @@ export function FlyerImagePicker({
           </button>
         </div>
       ) : (
-        <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 px-4 py-3 text-sm font-extrabold text-slate-800 hover:border-sky-600 hover:bg-sky-50/40">
+        <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 px-4 py-3 text-sm font-extrabold text-slate-800 hover:border-orange-600 hover:bg-orange-50/40">
           <ImagePlus className="h-5 w-5 text-sky-700" />
           <span>フライヤー写真を選ぶ</span>
           <input

@@ -123,7 +123,7 @@ export function TherapistLayout() {
                       className={({ isActive }) =>
                         `flex min-h-13 items-center gap-3 rounded-2xl px-4 py-2.5 text-base font-extrabold transition ${
                           isActive
-                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                            ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                             : 'bg-slate-50 text-slate-900 hover:bg-slate-100'
                         }`
                       }
@@ -170,7 +170,7 @@ export function TherapistLayout() {
               className={({ isActive }) =>
                 `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-sm font-extrabold transition ${
                   isActive
-                    ? 'bg-gradient-to-br from-sky-600/95 to-indigo-600/95 text-white shadow-md shadow-sky-700/20'
+                    ? 'bg-gradient-to-br from-orange-600/95 to-amber-700/95 text-white shadow-md shadow-orange-800/25'
                     : 'text-slate-900/85 hover:bg-white/50'
                 }`
               }
@@ -277,7 +277,7 @@ export function MemberLayout() {
                       className={({ isActive }) =>
                         `flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2.5 text-lg font-extrabold ${
                           isActive
-                            ? 'bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-sm'
+                            ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                             : 'bg-slate-50 text-slate-900'
                         }`
                       }
@@ -316,7 +316,7 @@ export function MemberLayout() {
               className={({ isActive }) =>
                 `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-extrabold transition ${
                   isActive
-                    ? 'bg-gradient-to-br from-sky-600/95 to-indigo-600/95 text-white shadow-md shadow-sky-700/20'
+                    ? 'bg-gradient-to-br from-orange-600/95 to-amber-700/95 text-white shadow-md shadow-orange-800/25'
                     : 'text-slate-900/85 hover:bg-white/50'
                 }`
               }

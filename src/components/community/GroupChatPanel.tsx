@@ -222,7 +222,7 @@ export function GroupChatPanel() {
                   <div
                     className={`rounded-3xl px-4 py-3 text-lg leading-relaxed font-bold shadow-xs ${
                       m.isMine
-                        ? 'rounded-br-md bg-gradient-to-br from-sky-600 to-indigo-600 text-white'
+                        ? 'rounded-br-md bg-gradient-to-br from-orange-600 to-orange-700 text-white'
                         : 'rounded-bl-md border border-slate-200 bg-white text-slate-900'
                     }`}
                   >
@@ -296,7 +296,7 @@ export function GroupChatPanel() {
             onClick={() => setEmojiOpen((v) => !v)}
             className={`flex h-14 w-12 shrink-0 items-center justify-center rounded-2xl border-2 transition ${
               emojiOpen
-                ? 'border-sky-600 bg-sky-50 text-sky-800'
+                ? 'border-orange-600 bg-orange-50 text-orange-800'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
@@ -313,14 +313,14 @@ export function GroupChatPanel() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="仲間へメッセージを書く…"
-              className="w-full resize-none rounded-2xl border-2 border-slate-300 bg-white px-4 py-2.5 text-lg font-bold text-slate-900 placeholder:text-slate-600 focus:border-sky-600 focus:outline-none"
+              className="w-full resize-none rounded-2xl border-2 border-slate-300 bg-white px-4 py-2.5 text-lg font-bold text-slate-900 placeholder:text-slate-600 focus:border-orange-600 focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={!draft.trim() || sending}
             aria-label="メッセージを送信"
-            className="inline-flex min-h-14 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-600 px-5 text-lg font-black text-white shadow-sm transition hover:opacity-95 disabled:opacity-40"
+            className="inline-flex min-h-14 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-orange-600 to-orange-700 px-5 text-lg font-black text-white shadow-sm transition hover:opacity-95 disabled:opacity-40"
           >
             <Send className="h-5 w-5" />
             <span>送信</span>

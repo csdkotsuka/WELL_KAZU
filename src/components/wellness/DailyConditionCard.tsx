@@ -119,7 +119,7 @@ export function DailyConditionCard({ todayDate }: { todayDate: string }) {
                   onClick={() => setWeather(selected ? null : w)}
                   className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
                     selected
-                      ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                      ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                       : 'border-slate-300 bg-white text-slate-900'
                   }`}
                 >
@@ -140,7 +140,7 @@ export function DailyConditionCard({ todayDate }: { todayDate: string }) {
               }}
               className={`min-h-11 rounded-full border-2 px-4 py-1.5 text-sm font-extrabold transition ${
                 weather !== null && !(WEATHER_OPTIONS as readonly string[]).includes(weather)
-                  ? 'border-sky-600 bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-xs'
+                  ? 'border-orange-600 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-xs'
                   : 'border-dashed border-slate-400 bg-white text-slate-900'
               }`}
             >
