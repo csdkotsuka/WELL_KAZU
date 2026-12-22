@@ -121,6 +121,21 @@ wellnessRoutes.put('/me/conditions/:date', requireMember, async (c) => {
   return c.json({ data: mapDaily(saved) });
 });
 
+// ---------- 参加者: 自分の定期評価結果（日別推移） ----------
+wellnessRoutes.get('/me/evaluations', requireMember, async (c) => {
+  const user = c.get('user');
+  const rows = await c.env.DB.prepare(
+    `SELECT id, member_id, eval_date, cs30, grip_r, grip_l, one_leg_r, one_leg_l, tug, ring_test, advice, next_goal, created_at
+     FROM periodic_evaluations
+     WHERE member_id = ?
+     ORDER BY eval_date ASC, created_at ASC`,
+  )
+    .bind(user.id)
+    .all<PeriodicRow>();
+
+  return c.json({ data: rows.results.map(mapEval) });
+});
+
 // ---------- セラピスト: 顧客の日次コンディション閲覧 ----------
 wellnessRoutes.get('/members/:id/conditions', requireTherapist, async (c) => {
   const memberId = c.req.param('id');

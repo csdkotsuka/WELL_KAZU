@@ -71,6 +71,7 @@ export function EventDetailPage() {
   const [editStartTime, setEditStartTime] = useState('10:00');
   const [editEndTime, setEditEndTime] = useState('11:30');
   const [editVenue, setEditVenue] = useState('');
+  const [editVenueAddress, setEditVenueAddress] = useState('');
   const [editCapacity, setEditCapacity] = useState(20);
   const [editCancelled, setEditCancelled] = useState(false);
   const [editDesc, setEditDesc] = useState('');
@@ -116,6 +117,7 @@ export function EventDetailPage() {
       setEditStartTime(s.time);
       setEditEndTime(e.time);
       setEditVenue(detail.venue ?? '');
+      setEditVenueAddress(detail.venueAddress ?? '');
       setEditCapacity(detail.capacity);
       setEditCancelled(detail.status === 'cancelled');
       setEditDesc(detail.description ?? '');
@@ -146,6 +148,7 @@ export function EventDetailPage() {
       await api.patch(`/events/${id}`, {
         title: editTitle.trim(),
         venue: editVenue.trim(),
+        venueAddress: editVenueAddress.trim(),
         description: editDesc.trim(),
         startAt,
         endAt,
@@ -311,7 +314,7 @@ export function EventDetailPage() {
             ['participants', `参加者 (${participants.length})`],
             ['progress', `チェックリスト進捗`],
             ['risk', 'リスク別グループ'],
-            ['broadcast', '復習メニュー・用紙'],
+            ['broadcast', '復習メニュー'],
             ['edit', 'イベント情報編集'],
           ] as const
         ).map(([k, label]) => (
@@ -536,17 +539,6 @@ export function EventDetailPage() {
       {tab === 'broadcast' && (
         <GlassCard className="space-y-4">
           <h2 className="text-lg font-black text-slate-900">本日の復習自主トレメニュー 一括配信</h2>
-          <div>
-            <label htmlFor="menu-title" className="mb-1 block text-sm font-extrabold text-slate-800">
-              メニュー名
-            </label>
-            <input
-              id="menu-title"
-              value={menuTitle}
-              onChange={(e) => setMenuTitle(e.target.value)}
-              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
-            />
-          </div>
 
           <div>
             <p className="mb-2 text-sm font-extrabold text-slate-800">含める体操を選択（禁忌は参加者ごとに自動置換）</p>
@@ -681,7 +673,14 @@ export function EventDetailPage() {
               </div>
             </div>
 
-            <VenueInputField id="ed-ev-venue" value={editVenue} onChange={setEditVenue} pastVenues={pastVenues} />
+            <VenueInputField
+              id="ed-ev-venue"
+              value={editVenue}
+              onChange={setEditVenue}
+              pastVenues={pastVenues}
+              address={editVenueAddress}
+              onAddressChange={setEditVenueAddress}
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0">
@@ -749,14 +748,14 @@ export function EventDetailPage() {
 
       {/* 受付キオスクQRモーダル */}
       <Modal open={showQr} title="会場受付用 QRコード" onClose={() => setShowQr(false)}>
-        <p className="mt-2 text-sm font-bold text-slate-700">{ev.title}</p>
+        <div className="mt-2 space-y-1 text-center">
+          <p className="text-xl font-black text-slate-900">{ev.title}</p>
+          <p className="text-base font-extrabold text-orange-800">{formatDateTimeJst(ev.startAt)}</p>
+          {ev.venue && <p className="text-base font-bold text-slate-800">{ev.venue}</p>}
+          {ev.venueAddress && <p className="text-sm font-bold text-slate-600">{ev.venueAddress}</p>}
+        </div>
         <div className="my-5 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-5">
           <QRCodeSVG value={checkinUrl} size={240} level="M" />
-        </div>
-        <div className="mt-4 rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
-          <a href={checkinUrl} target="_blank" rel="noreferrer" className="underline">
-            {checkinUrl}
-          </a>
         </div>
       </Modal>
 

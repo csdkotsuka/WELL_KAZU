@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import type { CheerStamp } from '../../shared/constants';
-import { chatMessageInputSchema, cheerInputSchema } from '../../shared/schemas';
-import type { ChatMessage, ChatRoom, FeedPost, Role } from '../../shared/types';
+import { chatMessageInputSchema, cheerInputSchema, feedCommentInputSchema } from '../../shared/schemas';
+import type { ChatMessage, ChatRoom, FeedComment, FeedPost, Role } from '../../shared/types';
 import { requireAuth, requireMember } from '../lib/auth';
 import { fail, nowIso, parseBody, uid } from '../lib/util';
 
@@ -95,6 +95,28 @@ feedRoutes.get('/feed', requireMember, async (c) => {
           .all<{ post_id: string; from_member_id: string; stamp: CheerStamp; from_nickname: string | null; from_name: string }>()
       : { results: [] };
 
+  const commentRows =
+    postIds.length > 0
+      ? await c.env.DB.prepare(
+          `SELECT fc.id, fc.post_id, fc.sender_id, u.nickname as sender_nickname, u.name as sender_name, fc.message, fc.created_at
+           FROM feed_comments fc
+           JOIN users u ON u.id = fc.sender_id
+           WHERE fc.post_id IN (${postIds.map(() => '?').join(',')})
+           ORDER BY fc.created_at ASC`,
+        )
+          .bind(...postIds)
+          .all<{
+            id: string;
+            post_id: string;
+            sender_id: string;
+            sender_nickname: string | null;
+            sender_name: string;
+            message: string;
+            created_at: string;
+          }>()
+          .catch(() => ({ results: [] }))
+      : { results: [] };
+
   const posts: FeedPost[] = rows.results.map((r) => {
     const cheers: Record<CheerStamp, number> = { clap: 0, muscle: 0, flower: 0, fire: 0 };
     const myCheers: CheerStamp[] = [];
@@ -112,6 +134,17 @@ feedRoutes.get('/feed', requireMember, async (c) => {
         myCheers.push(ch.stamp);
       }
     }
+    const comments: FeedComment[] = commentRows.results
+      .filter((fc) => fc.post_id === r.id)
+      .map((fc) => ({
+        id: fc.id,
+        postId: fc.post_id,
+        senderId: fc.sender_id,
+        senderNickname: displayNickname(fc.sender_nickname, fc.sender_name),
+        message: fc.message,
+        createdAt: fc.created_at,
+        isMine: fc.sender_id === user.id,
+      }));
     return {
       id: r.id,
       memberId: r.member_id,
@@ -125,16 +158,25 @@ feedRoutes.get('/feed', requireMember, async (c) => {
       myCheers,
       cheerUsers,
       totalCheers,
+      comments,
     };
   });
 
-  // 自分宛ての応援を既読にする
+  // 自分宛ての応援・メッセージを既読にする
+  const seenNow = nowIso();
   await c.env.DB.prepare(
     `UPDATE cheers SET seen_at = ?
      WHERE seen_at IS NULL AND post_id IN (SELECT id FROM feed_posts WHERE member_id = ?)`,
   )
-    .bind(nowIso(), user.id)
+    .bind(seenNow, user.id)
     .run();
+  await c.env.DB.prepare(
+    `UPDATE feed_comments SET seen_at = ?
+     WHERE seen_at IS NULL AND post_id IN (SELECT id FROM feed_posts WHERE member_id = ?)`,
+  )
+    .bind(seenNow, user.id)
+    .run()
+    .catch(() => undefined);
 
   return c.json({ data: posts });
 });
@@ -156,6 +198,55 @@ feedRoutes.delete('/feed/:postId/cheers/:stamp', requireMember, async (c) => {
   await c.env.DB.prepare('DELETE FROM cheers WHERE post_id = ? AND from_member_id = ? AND stamp = ?')
     .bind(c.req.param('postId'), user.id, c.req.param('stamp'))
     .run();
+  return c.json({ data: { ok: true } });
+});
+
+feedRoutes.post('/feed/:postId/comments', requireMember, async (c) => {
+  const user = c.get('user');
+  const postId = c.req.param('postId');
+  const post = await c.env.DB.prepare('SELECT id, member_id FROM feed_posts WHERE id = ?')
+    .bind(postId)
+    .first<{ id: string; member_id: string }>();
+  if (!post) fail(404, 'not_found', '投稿が見つかりません');
+
+  const body = await parseBody(c, feedCommentInputSchema);
+  const id = uid();
+  const createdAt = nowIso();
+  // 自分の投稿への返信は最初から既読扱い
+  const seenAt = post.member_id === user.id ? createdAt : null;
+
+  await c.env.DB.prepare(
+    'INSERT INTO feed_comments (id, post_id, sender_id, message, seen_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+    .bind(id, postId, user.id, body.message, seenAt, createdAt)
+    .run();
+
+  const sender = await c.env.DB.prepare('SELECT nickname, name FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<{ nickname: string | null; name: string }>();
+
+  const comment: FeedComment = {
+    id,
+    postId,
+    senderId: user.id,
+    senderNickname: displayNickname(sender?.nickname, sender?.name),
+    message: body.message,
+    createdAt,
+    isMine: true,
+  };
+  return c.json({ data: comment }, 201);
+});
+
+feedRoutes.delete('/feed/:postId/comments/:commentId', requireMember, async (c) => {
+  const user = c.get('user');
+  const postId = c.req.param('postId');
+  const commentId = c.req.param('commentId');
+  const row = await c.env.DB.prepare('SELECT sender_id FROM feed_comments WHERE id = ? AND post_id = ?')
+    .bind(commentId, postId)
+    .first<{ sender_id: string }>();
+  if (!row) fail(404, 'not_found', 'メッセージが見つかりません');
+  if (row.sender_id !== user.id) fail(403, 'forbidden', '自分のメッセージのみ削除できます');
+  await c.env.DB.prepare('DELETE FROM feed_comments WHERE id = ?').bind(commentId).run();
   return c.json({ data: { ok: true } });
 });
 

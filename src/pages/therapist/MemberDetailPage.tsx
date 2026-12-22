@@ -6,7 +6,6 @@ import {
   ClipboardList,
   FileText,
   Mic,
-  Printer,
   Sparkles,
   Trash2,
   User,
@@ -187,7 +186,7 @@ export function MemberDetailPage() {
             ['profile', '基本情報・問診'],
             ['eval', '体力測定・カルテ'],
             ...(member.hasPersonal ? ([['posture', '姿勢分析']] as const) : []),
-            ['prescription', '自主トレ・チェックリスト'],
+            ['prescription', 'チェックリスト'],
             ['timeline', '履歴'],
           ] as const
         ).map(([k, label]) => (
@@ -595,43 +594,6 @@ export function MemberDetailPage() {
             </div>
 
             <CheckSheetMatrix catalog={checkSheetCatalog} entries={checkSheet?.entries ?? []} />
-          </GlassCard>
-
-          <GlassCard className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-                <ClipboardList className="h-5 w-5 text-orange-700" />
-                個別自主トレ処方
-              </h2>
-              <Link to={`/t/members/${member.id}/prescriptions/new`}>
-                <Btn>
-                  <ClipboardList className="h-4 w-4" />
-                  新規処方を作成
-                </Btn>
-              </Link>
-            </div>
-
-            {member.activePrescription ? (
-              <div className="space-y-2 rounded-2xl bg-white/90 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-base font-black text-slate-900">{member.activePrescription.title}</p>
-                  <Link
-                    to={`/print/prescriptions/${member.activePrescription.id}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-orange-800 hover:bg-slate-50"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    A4印刷（持ち帰り用）
-                  </Link>
-                </div>
-                <ul className="list-disc space-y-1 pl-5 text-sm font-bold text-slate-800">
-                  {member.activePrescription.items.map((it) => (
-                    <li key={it.id}>{it.exercise.name}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="text-sm font-bold text-slate-600">現在有効な自主トレ処方はありません。</p>
-            )}
           </GlassCard>
         </div>
       )}

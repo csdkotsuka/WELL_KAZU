@@ -110,36 +110,56 @@ async function callGeminiStructured<S extends z.ZodType>(
 
 const TAG_LIST_PROMPT = RISK_TAGS.map((t) => `${t.code}: ${t.label}（回避: ${t.avoidMoves.join('・')}）`).join('\n');
 
+export interface PostureImageKeys {
+  frontKey: string | null;
+  sideKey: string | null;
+  backKey?: string | null;
+  raiseFrontKey?: string | null;
+  raiseSideKey?: string | null;
+  raiseBackKey?: string | null;
+}
+
 export async function analyzePosture(
   env: Env,
   memberId: string,
-  frontKey: string | null,
-  sideKey: string | null,
+  images: PostureImageKeys,
   intakeSummary: string,
 ): Promise<{ data: AiPosture; mode: 'gemini' | 'mock' }> {
   const parts: Array<string | { inlineData: { mimeType: string; data: string } }> = [
-    `あなたは理学療法士の姿勢評価支援AIです。提供された姿勢写真（正面・側面）と問診要約から、姿勢の偏位スコア（0=理想的〜10=著しい偏位）、所見、推奨リスクタグをJSONで返してください。
+    `あなたは理学療法士の姿勢評価支援AIです。提供された姿勢写真（正面・側面・背面・両上肢挙上 正面/側面/背面のうち提出されたもの）と問診内容から、姿勢の偏位スコア（0=理想的〜10=著しい偏位）、所見（肩甲骨や胸椎可動域・左右差を含む）、推奨リスクタグをJSONで返してください。
 個人名は出力しないでください。利用可能なリスクタグコード:
 ${TAG_LIST_PROMPT}
 
 問診要約: ${intakeSummary || '特記なし'}`,
   ];
-  const front = await loadR2InlinePart(env.MEDIA, frontKey);
-  const side = await loadR2InlinePart(env.MEDIA, sideKey);
-  if (front) parts.push('【正面】', front);
-  if (side) parts.push('【側面】', side);
+
+  const entries: Array<[string, string | null | undefined]> = [
+    ['【正面】', images.frontKey],
+    ['【側面】', images.sideKey],
+    ['【背面】', images.backKey],
+    ['【両上肢挙上・正面】', images.raiseFrontKey],
+    ['【両上肢挙上・側面】', images.raiseSideKey],
+    ['【両上肢挙上・背面】', images.raiseBackKey],
+  ];
+  for (const [label, key] of entries) {
+    if (!key) continue;
+    const part = await loadR2InlinePart(env.MEDIA, key);
+    if (part) parts.push(label, part);
+  }
 
   return callGeminiStructured(env, 'posture', memberId, parts, aiPostureSchema, () => {
     const hasKnee = intakeSummary.includes('膝');
-    const hasLumbar = intakeSummary.includes('腰') || intakeSummary.includes('丸');
+    const hasLumbar = intakeSummary.includes('腰') || intakeSummary.includes('丸') || intakeSummary.includes('猫背');
+    const hasShoulder = intakeSummary.includes('肩') || Boolean(images.raiseFrontKey || images.raiseSideKey || images.raiseBackKey);
     const riskTags: AiPosture['riskTags'] = [];
     if (hasKnee) riskTags.push({ code: 'knee', reason: '問診に膝痛の記載および立位アライメントの軽度内反傾向', confidence: 0.86 });
     if (hasLumbar) riskTags.push({ code: 'lumbar_kyphosis', reason: '側面像で胸椎後弯と頭部前方突出の傾向', confidence: 0.82 });
+    if (hasShoulder && intakeSummary.includes('肩')) riskTags.push({ code: 'shoulder', reason: '両上肢挙上時の肩甲帯左右差および問診の肩こりの記載', confidence: 0.78 });
     if (riskTags.length === 0) riskTags.push({ code: 'balance', reason: '軽度の骨盤前後傾差が見られるため立位時の安全確認を推奨', confidence: 0.65 });
     return {
       scores: {
         head_forward: hasLumbar ? 6 : 3,
-        shoulder_tilt: 3,
+        shoulder_tilt: hasShoulder ? 5 : 3,
         pelvic_tilt: 4,
         kyphosis: hasLumbar ? 7 : 3,
         knee_alignment: hasKnee ? 6 : 2,
@@ -147,7 +167,7 @@ ${TAG_LIST_PROMPT}
       findings: [
         '耳垂が肩峰よりやや前方に位置しています（頭部前方突出の傾向）。',
         hasLumbar ? '胸椎の後弯がやや強く、肩が前方に巻き込みやすい姿勢です。' : '左右の肩の高さは概ね均等です。',
-        hasKnee ? '正面像で膝関節に軽度の内反傾向が見られます。' : '下肢のアライメントは概ね良好です。',
+        hasShoulder ? '両上肢挙上時の肩甲骨の動きと腰椎の代償伸展を継続確認すると有効です。' : '下肢のアライメントは概ね良好です。',
       ],
       riskTags,
     };

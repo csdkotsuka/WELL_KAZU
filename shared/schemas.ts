@@ -69,6 +69,7 @@ export const eventInputSchema = z.object({
   title: z.string().trim().min(1).max(80),
   description: z.string().max(2000).optional(),
   venue: z.string().max(120).optional(),
+  venueAddress: z.string().max(200).optional(),
   startAt: z.string().min(1),
   endAt: z.string().min(1),
   capacity: z.number().int().min(1).max(500),
@@ -137,12 +138,16 @@ export const riskTagManualSchema = z.object({
 
 export const riskTagReviewSchema = z.object({ status: z.enum(['approved', 'rejected']) });
 
-// ---------- 姿勢 ----------
+// ---------- 姿勢（6方向） ----------
 export const postureInputSchema = z.object({
   eventId: z.string().nullable(),
   phase: z.enum(['before', 'after', 'single']),
   frontImageKey: z.string().nullable(),
   sideImageKey: z.string().nullable(),
+  backImageKey: z.string().nullable().optional(),
+  raiseFrontImageKey: z.string().nullable().optional(),
+  raiseSideImageKey: z.string().nullable().optional(),
+  raiseBackImageKey: z.string().nullable().optional(),
 });
 
 export const postureReportInputSchema = z.object({
@@ -208,6 +213,38 @@ export const cheerInputSchema = z.object({ stamp: z.enum(CHEER_STAMPS) });
 
 export const chatMessageInputSchema = z.object({
   message: z.string().trim().min(1, 'メッセージを入力してください').max(400, '400文字以内で入力してください'),
+});
+
+export const feedCommentInputSchema = z.object({
+  message: z.string().trim().min(1, 'メッセージを入力してください').max(200, '200文字以内で入力してください'),
+});
+
+export const personalIntakeSchema = z.object({
+  name: z.string().trim().max(40),
+  nameKana: z.string().trim().max(40),
+  age: z.string().trim().max(10),
+  contact: z.string().trim().max(80),
+  emergencyContact: z.string().trim().max(100),
+  concerns: z.array(z.string().max(40)).max(15),
+  concernsOther: z.string().trim().max(200),
+  goal: z.string().trim().max(400),
+  painSide: z.enum(['右', '左', '両方', '']),
+  painLocation: z.string().trim().max(100),
+  painSince: z.enum(['最近', '数ヶ月前', '1年以上前', '']),
+  painTriggers: z.array(z.string().max(40)).max(15),
+  painLevel: z.number().int().min(0).max(10).nullable(),
+  mobility: z.string().trim().max(60),
+  exerciseFreq: z.string().trim().max(40),
+  exerciseContent: z.string().trim().max(200),
+  dailyActivity: z.string().trim().max(60),
+  currentHospital: z.enum(['なし', 'あり', '']),
+  currentHospitalDetail: z.string().trim().max(200),
+  doctorRestriction: z.enum(['なし', 'あり', '']),
+  doctorRestrictionDetail: z.string().trim().max(200),
+  medicalHistory: z.array(z.string().max(40)).max(20),
+  medicalHistoryOther: z.string().trim().max(200),
+  recentSymptoms: z.array(z.string().max(40)).max(15),
+  agreed: z.boolean(),
 });
 
 // ---------- Gemini 出力スキーマ ----------

@@ -1,4 +1,4 @@
-import { Calendar, CalendarDays, CheckCircle2, Eye, List, MapPin, Users } from 'lucide-react';
+import { Calendar, CalendarDays, CheckCircle2, Eye, EyeOff, List, MapPin, Navigation, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
 import type { EventSummary } from '../../../shared/types';
@@ -8,9 +8,16 @@ import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal } from '../../component
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst, formatTimeJst } from '../../lib/format';
 
+function googleMapsDirUrl(venue: string | null, venueAddress: string | null): string | null {
+  const dest = (venueAddress?.trim() || venue?.trim() || '');
+  if (!dest) return null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+}
+
 export function MemberEventsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
+  const [hidePast, setHidePast] = useState(true);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -92,8 +99,12 @@ export function MemberEventsPage() {
     return { isReserved, isAttended, isPast };
   }
 
+  const pastCount = events.filter((ev) => getEventState(ev).isPast).length;
+  const visibleListEvents = hidePast ? events.filter((ev) => !getEventState(ev).isPast) : events;
+
   function renderCardAction(ev: EventSummary) {
     const { isAttended } = getEventState(ev);
+    const mapUrl = googleMapsDirUrl(ev.venue, ev.venueAddress);
     return (
       <div className="space-y-2">
         {isAttended && (
@@ -102,10 +113,23 @@ export function MemberEventsPage() {
             出席済み
           </div>
         )}
-        <Btn variant="secondary" senior onClick={() => setDetailEvent(ev)} className="w-full">
-          <Eye className="h-5 w-5" />
-          詳細を見る
-        </Btn>
+        <div className="flex flex-wrap gap-2">
+          <Btn variant="secondary" senior onClick={() => setDetailEvent(ev)} className="flex-1">
+            <Eye className="h-5 w-5" />
+            詳細を見る
+          </Btn>
+          {mapUrl && (
+            <a
+              href={mapUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-extrabold text-slate-900 hover:bg-slate-50"
+            >
+              <Navigation className="h-4 w-4 text-orange-700" />
+              ルート案内
+            </a>
+          )}
+        </div>
       </div>
     );
   }
@@ -156,57 +180,95 @@ export function MemberEventsPage() {
       {tab === 'calendar' ? (
         <EventCalendarView events={events} renderAction={renderCardAction} />
       ) : (
-        events.map((ev) => (
-          <GlassCard key={ev.id} className="space-y-3">
-            {ev.hasFlyer && (
+        <div className="space-y-4">
+          {pastCount > 0 && (
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
-                className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
+                onClick={() => setHidePast((v) => !v)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white/90 px-4 py-2 text-sm font-extrabold text-slate-800 hover:bg-white"
               >
-                <img
-                  src={`/api/events/${ev.id}/flyer`}
-                  alt={`${ev.title} フライヤー`}
-                  className="max-h-60 w-full object-contain"
-                />
+                {hidePast ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                {hidePast ? `過去のイベントも表示（${pastCount}件）` : '過去のイベントを非表示にする'}
               </button>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-sm font-extrabold text-sky-900">
-                <Calendar className="h-4 w-4" />
-                {formatDateTimeJst(ev.startAt)}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <EventStatusBadge status={ev.status} />
-                {ev.myStatus && ev.myStatus !== 'cancelled' && (
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
-                    {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
-                  </span>
-                )}
-              </div>
             </div>
+          )}
 
-            <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
-            {ev.venue && (
-              <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
-                <MapPin className="h-4 w-4" />
-                {ev.venue}
-              </p>
-            )}
-            <p className="flex items-center gap-1.5 text-sm font-extrabold text-slate-800">
-              <Users className="h-4 w-4" />
-              現在の参加予定 {ev.reservedCount} / {ev.capacity} 名
-            </p>
+          {visibleListEvents.length === 0 ? (
+            <GlassCard className="p-8 text-center">
+              <p className="text-lg font-black text-slate-900">現在予定されているイベントはありません</p>
+              {pastCount > 0 && hidePast && (
+                <button
+                  type="button"
+                  onClick={() => setHidePast(false)}
+                  className="mt-3 text-sm font-extrabold text-orange-800 underline"
+                >
+                  過去のイベントを表示する
+                </button>
+              )}
+            </GlassCard>
+          ) : (
+            visibleListEvents.map((ev) => (
+              <GlassCard key={ev.id} className="space-y-3">
+                {ev.hasFlyer && (
+                  <button
+                    type="button"
+                    onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
+                    className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
+                  >
+                    <img
+                      src={`/api/events/${ev.id}/flyer`}
+                      alt={`${ev.title} フライヤー`}
+                      className="max-h-60 w-full object-contain"
+                    />
+                  </button>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-sm font-extrabold text-sky-900">
+                    <Calendar className="h-4 w-4" />
+                    {formatDateTimeJst(ev.startAt)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <EventStatusBadge status={ev.status} />
+                    {ev.myStatus && ev.myStatus !== 'cancelled' && (
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
+                        {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-            {renderCardAction(ev)}
-          </GlassCard>
-        ))
+                <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
+                {(ev.venue || ev.venueAddress) && (
+                  <div className="space-y-0.5">
+                    {ev.venue && (
+                      <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                        <MapPin className="h-4 w-4 shrink-0" />
+                        {ev.venue}
+                      </p>
+                    )}
+                    {ev.venueAddress && (
+                      <p className="pl-5.5 text-xs font-bold text-slate-600">{ev.venueAddress}</p>
+                    )}
+                  </div>
+                )}
+                <p className="flex items-center gap-1.5 text-sm font-extrabold text-slate-800">
+                  <Users className="h-4 w-4" />
+                  現在の参加予定 {ev.reservedCount} / {ev.capacity} 名
+                </p>
+
+                {renderCardAction(ev)}
+              </GlassCard>
+            ))
+          )}
+        </div>
       )}
 
       {/* イベント詳細モーダル */}
       <Modal open={Boolean(detailEvent)} title={detailEvent?.title ?? ''} onClose={() => setDetailEvent(null)}>
         {detailEvent && (() => {
           const { isReserved, isAttended, isPast } = getEventState(detailEvent);
+          const mapUrl = googleMapsDirUrl(detailEvent.venue, detailEvent.venueAddress);
           return (
             <div className="mt-4 space-y-4 text-left">
               {detailEvent.hasFlyer && (
@@ -233,16 +295,36 @@ export function MemberEventsPage() {
                   )}
                 </div>
                 <p className="flex items-center gap-2 text-base font-black text-slate-900">
-                  <Calendar className="h-5 w-5 shrink-0 text-sky-700" />
+                  <Calendar className="h-5 w-5 shrink-0 text-orange-700" />
                   <span>
                     {formatDateTimeJst(detailEvent.startAt)} 〜 {formatTimeJst(detailEvent.endAt)}
                   </span>
                 </p>
-                {detailEvent.venue && (
-                  <p className="flex items-center gap-2 text-base font-bold text-slate-800">
-                    <MapPin className="h-5 w-5 shrink-0 text-slate-600" />
-                    <span>{detailEvent.venue}</span>
-                  </p>
+                {(detailEvent.venue || detailEvent.venueAddress) && (
+                  <div className="space-y-1">
+                    {detailEvent.venue && (
+                      <p className="flex items-center gap-2 text-base font-bold text-slate-800">
+                        <MapPin className="h-5 w-5 shrink-0 text-slate-600" />
+                        <span>{detailEvent.venue}</span>
+                      </p>
+                    )}
+                    {detailEvent.venueAddress && (
+                      <p className="pl-7 text-sm font-bold text-slate-600">{detailEvent.venueAddress}</p>
+                    )}
+                    {mapUrl && (
+                      <div className="pl-7 pt-1">
+                        <a
+                          href={mapUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-sm font-extrabold text-orange-950 hover:bg-orange-100"
+                        >
+                          <Navigation className="h-4 w-4" />
+                          Google マップでルート案内
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 )}
                 <p className="flex items-center gap-2 text-base font-bold text-slate-800">
                   <Users className="h-5 w-5 shrink-0 text-slate-600" />
@@ -297,7 +379,7 @@ export function MemberEventsPage() {
         {confirmEvent && (
           <div className="mt-4 space-y-4 text-left">
             <p className="text-base font-bold text-slate-800">以下の内容で予約を確定してよろしいですか？</p>
-            <div className="space-y-1.5 rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+            <div className="space-y-1.5 rounded-2xl border border-orange-200 bg-orange-50/70 p-4">
               <p className="text-lg font-black text-slate-900">{confirmEvent.title}</p>
               <p className="text-base font-bold text-slate-800">
                 日時：{formatDateTimeJst(confirmEvent.startAt)} 〜 {formatTimeJst(confirmEvent.endAt)}

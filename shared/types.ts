@@ -21,6 +21,7 @@ export interface Me {
   email: string | null;
   fontScale: FontScale;
   hasPersonal: boolean;
+  unreadCommunityCount: number;
 }
 
 export interface MemberSelfKarte {
@@ -35,6 +36,41 @@ export interface MemberSelfKarte {
   bpDiastolic: number | null;
   fallHistory: number | null;
   updatedAt: string | null;
+}
+
+export interface PersonalIntakeData {
+  // ① 基本情報
+  name: string;
+  nameKana: string;
+  age: string;
+  contact: string;
+  emergencyContact: string;
+  // ② 今日いちばん気になっていること・目標
+  concerns: string[];
+  concernsOther: string;
+  goal: string;
+  // ③ 痛みや違和感
+  painSide: '右' | '左' | '両方' | '';
+  painLocation: string;
+  painSince: '最近' | '数ヶ月前' | '1年以上前' | '';
+  painTriggers: string[];
+  painLevel: number | null;
+  // ④ 普段の歩き方・生活習慣
+  mobility: string;
+  exerciseFreq: string;
+  exerciseContent: string;
+  dailyActivity: string;
+  // ⑤ 安全のための健康チェック
+  currentHospital: 'なし' | 'あり' | '';
+  currentHospitalDetail: string;
+  doctorRestriction: 'なし' | 'あり' | '';
+  doctorRestrictionDetail: string;
+  medicalHistory: string[];
+  medicalHistoryOther: string;
+  recentSymptoms: string[];
+  // 同意
+  agreed: boolean;
+  agreedAt: string | null;
 }
 
 export interface QrEventInfo {
@@ -64,6 +100,7 @@ export interface EventSummary {
   title: string;
   description: string | null;
   venue: string | null;
+  venueAddress: string | null;
   startAt: string;
   endAt: string;
   capacity: number;
@@ -246,6 +283,10 @@ export interface PostureAssessment {
   phase: 'before' | 'after' | 'single';
   frontImageUrl: string | null;
   sideImageUrl: string | null;
+  backImageUrl: string | null;
+  raiseFrontImageUrl: string | null;
+  raiseSideImageUrl: string | null;
+  raiseBackImageUrl: string | null;
   analysis: AiPosture | null;
   createdAt: string;
 }
@@ -265,6 +306,16 @@ export interface PostureReport {
   createdAt: string;
 }
 
+export interface FeedComment {
+  id: string;
+  postId: string;
+  senderId: string;
+  senderNickname: string;
+  message: string;
+  createdAt: string;
+  isMine: boolean;
+}
+
 export interface FeedPost {
   id: string;
   memberId: string;
@@ -278,6 +329,7 @@ export interface FeedPost {
   myCheers: CheerStamp[];
   cheerUsers: string[];
   totalCheers: number;
+  comments: FeedComment[];
 }
 
 export interface ChatRoom {

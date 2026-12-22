@@ -58,45 +58,73 @@ export function VenueInputField({
   value,
   onChange,
   pastVenues,
+  address,
+  onAddressChange,
 }: {
   id: string;
   value: string;
   onChange: (next: string) => void;
   pastVenues: string[];
+  address?: string;
+  onAddressChange?: (next: string) => void;
 }) {
   const uniqueVenues = Array.from(new Set(pastVenues.map((v) => v.trim()).filter(Boolean)));
-  const matched = uniqueVenues.includes(value.trim());
+  const isKnown = uniqueVenues.includes(value.trim());
+  const selectVal = uniqueVenues.length > 0 && isKnown ? value.trim() : '__custom__';
 
   return (
-    <div className="min-w-0 space-y-2">
-      <label htmlFor={id} className="block text-xs font-extrabold text-slate-800">
-        会場（過去から選択・新規入力）
-      </label>
-      {uniqueVenues.length > 0 && (
-        <select
-          aria-label="過去の会場から選ぶ"
-          value={matched ? value.trim() : '__custom__'}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v !== '__custom__') onChange(v);
-          }}
-          className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-        >
-          <option value="__custom__">新規で入力する…</option>
-          {uniqueVenues.map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-        </select>
+    <div className="min-w-0 space-y-2.5">
+      <div className="min-w-0 space-y-1.5">
+        <label htmlFor={uniqueVenues.length > 0 ? `${id}-select` : id} className="block text-xs font-extrabold text-slate-800">
+          会場
+        </label>
+        {uniqueVenues.length > 0 && (
+          <select
+            id={`${id}-select`}
+            value={selectVal}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === '__custom__') {
+                onChange('');
+              } else {
+                onChange(v);
+              }
+            }}
+            className="min-h-12 w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
+          >
+            {uniqueVenues.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+            <option value="__custom__">＋ 新規会場を入力する</option>
+          </select>
+        )}
+        {(uniqueVenues.length === 0 || selectVal === '__custom__') && (
+          <input
+            id={id}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="例: 松山市 みどり公民館 2F ホール"
+            className="min-h-12 w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
+          />
+        )}
+      </div>
+
+      {onAddressChange && (
+        <div className="min-w-0 space-y-1.5">
+          <label htmlFor={`${id}-addr`} className="block text-xs font-extrabold text-slate-800">
+            住所（Google マップ ルート案内用・任意）
+          </label>
+          <input
+            id={`${id}-addr`}
+            value={address ?? ''}
+            onChange={(e) => onAddressChange(e.target.value)}
+            placeholder="例: 愛媛県松山市○○町1-2-3"
+            className="min-h-12 w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
+          />
+        </div>
       )}
-      <input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="例: 松山市 みどり公民館 2F ホール"
-        className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
-      />
     </div>
   );
 }

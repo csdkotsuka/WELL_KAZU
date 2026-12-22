@@ -13,7 +13,7 @@ export function MemberSettingsPage() {
   const [name, setName] = useState(me?.name ?? '');
   const [nickname, setNickname] = useState(me?.nickname ?? '');
   const [email, setEmail] = useState(me?.email ?? '');
-  const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'large');
+  const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'normal');
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 

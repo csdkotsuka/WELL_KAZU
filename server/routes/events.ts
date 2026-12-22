@@ -29,6 +29,7 @@ interface EventRow {
   title: string;
   description: string | null;
   venue: string | null;
+  venue_address: string | null;
   start_at: string;
   end_at: string;
   capacity: number;
@@ -50,6 +51,7 @@ function mapEventSummary(r: EventRow): EventSummary {
     title: r.title,
     description: r.description,
     venue: r.venue,
+    venueAddress: r.venue_address ?? null,
     startAt: r.start_at,
     endAt: r.end_at,
     capacity: r.capacity,
@@ -132,8 +134,8 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
   }
 
   await c.env.DB.prepare(
-    `INSERT INTO events (id, therapist_id, type, title, description, venue, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO events (id, therapist_id, type, title, description, venue, venue_address, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -142,6 +144,7 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
       body.title,
       body.description ?? null,
       body.venue ?? null,
+      body.venueAddress ?? null,
       body.startAt,
       body.endAt,
       body.capacity,
@@ -255,6 +258,7 @@ eventRoutes.patch('/events/:id', requireTherapist, async (c) => {
     ['title', 'title'],
     ['description', 'description'],
     ['venue', 'venue'],
+    ['venueAddress', 'venue_address'],
     ['startAt', 'start_at'],
     ['endAt', 'end_at'],
     ['capacity', 'capacity'],

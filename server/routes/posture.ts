@@ -69,6 +69,10 @@ interface PostureRow {
   phase: 'before' | 'after' | 'single';
   front_image_key: string | null;
   side_image_key: string | null;
+  back_image_key: string | null;
+  raise_front_image_key: string | null;
+  raise_side_image_key: string | null;
+  raise_back_image_key: string | null;
   analysis: string | null;
   created_at: string;
 }
@@ -90,6 +94,10 @@ function mapPosture(r: PostureRow): PostureAssessment {
     phase: r.phase,
     frontImageUrl: mediaUrl(r.front_image_key),
     sideImageUrl: mediaUrl(r.side_image_key),
+    backImageUrl: mediaUrl(r.back_image_key ?? null),
+    raiseFrontImageUrl: mediaUrl(r.raise_front_image_key ?? null),
+    raiseSideImageUrl: mediaUrl(r.raise_side_image_key ?? null),
+    raiseBackImageUrl: mediaUrl(r.raise_back_image_key ?? null),
     analysis,
     createdAt: r.created_at,
   };
@@ -99,14 +107,36 @@ postureRoutes.post('/members/:id/postures', requireTherapist, async (c) => {
   const user = c.get('user');
   const memberId = c.req.param('id');
   const body = await parseBody(c, postureInputSchema);
-  if (!body.frontImageKey && !body.sideImageKey) {
-    fail(400, 'missing_image', '正面または側面の画像を登録してください');
+  const hasAny =
+    body.frontImageKey ||
+    body.sideImageKey ||
+    body.backImageKey ||
+    body.raiseFrontImageKey ||
+    body.raiseSideImageKey ||
+    body.raiseBackImageKey;
+  if (!hasAny) {
+    fail(400, 'missing_image', '少なくとも1枚の姿勢写真を登録してください');
   }
   const id = uid();
   await c.env.DB.prepare(
-    'INSERT INTO posture_assessments (id, member_id, event_id, phase, front_image_key, side_image_key, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    `INSERT INTO posture_assessments
+     (id, member_id, event_id, phase, front_image_key, side_image_key, back_image_key, raise_front_image_key, raise_side_image_key, raise_back_image_key, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, memberId, body.eventId, body.phase, body.frontImageKey, body.sideImageKey, user.id, nowIso())
+    .bind(
+      id,
+      memberId,
+      body.eventId,
+      body.phase,
+      body.frontImageKey,
+      body.sideImageKey,
+      body.backImageKey ?? null,
+      body.raiseFrontImageKey ?? null,
+      body.raiseSideImageKey ?? null,
+      body.raiseBackImageKey ?? null,
+      user.id,
+      nowIso(),
+    )
     .run();
 
   const row = await c.env.DB.prepare('SELECT * FROM posture_assessments WHERE id = ?').bind(id).first<PostureRow>();
@@ -122,9 +152,31 @@ postureRoutes.post('/postures/:id/analyze', requireTherapist, async (c) => {
   const intake = await c.env.DB.prepare('SELECT symptoms, pain_areas FROM intake_forms WHERE member_id = ? ORDER BY created_at DESC LIMIT 1')
     .bind(row.member_id)
     .first<{ symptoms: string | null; pain_areas: string }>();
-  const summary = intake ? `痛み:${intake.pain_areas} 症状:${intake.symptoms ?? ''}` : '';
+  const personalIntake = await c.env.DB.prepare('SELECT data_json FROM personal_intakes WHERE member_id = ?')
+    .bind(row.member_id)
+    .first<{ data_json: string }>()
+    .catch(() => null);
 
-  const { data, mode } = await analyzePosture(c.env, row.member_id, row.front_image_key, row.side_image_key, summary);
+  const summary = [
+    intake ? `痛み:${intake.pain_areas} 症状:${intake.symptoms ?? ''}` : '',
+    personalIntake ? `パーソナル問診:${personalIntake.data_json}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const { data, mode } = await analyzePosture(
+    c.env,
+    row.member_id,
+    {
+      frontKey: row.front_image_key,
+      sideKey: row.side_image_key,
+      backKey: row.back_image_key,
+      raiseFrontKey: row.raise_front_image_key,
+      raiseSideKey: row.raise_side_image_key,
+      raiseBackKey: row.raise_back_image_key,
+    },
+    summary,
+  );
   await c.env.DB.prepare('UPDATE posture_assessments SET analysis = ? WHERE id = ?').bind(JSON.stringify(data), id).run();
 
   const now = nowIso();

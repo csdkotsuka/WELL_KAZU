@@ -103,7 +103,7 @@ memberRoutes.post('/members', requireTherapist, async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare(
-      "INSERT INTO users (id, role, member_code, invite_code, invite_expires_at, name, name_kana, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, ?, ?, ?, 'large', ?, ?)",
+      "INSERT INTO users (id, role, member_code, invite_code, invite_expires_at, name, name_kana, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, ?, ?, ?, 'normal', ?, ?)",
     ).bind(id, memberCode, inviteCode, exp, body.name, body.nameKana ?? null, body.nickname ?? body.name.split(/\s+/)[0] ?? body.name, body.birthDate || null, now, now),
     c.env.DB.prepare(
       'INSERT INTO member_profiles (user_id, therapist_id, gender, phone, notes) VALUES (?, ?, ?, ?, ?)',

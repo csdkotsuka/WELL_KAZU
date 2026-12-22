@@ -14,7 +14,7 @@ function PoseOverlay({ mode }: { mode: PoseGuideMode }) {
       {/* 中央縦軸 / 重心線 */}
       <line x1="50" y1="6" x2="50" y2="94" stroke="rgba(56,189,248,0.9)" strokeWidth="0.6" strokeDasharray="2 2" />
 
-      {mode === 'front' && (
+      {(mode === 'front' || mode === 'raise_front') && (
         <>
           <line x1="15" y1="24" x2="85" y2="24" stroke="rgba(52,211,153,0.9)" strokeWidth="0.6" />
           <line x1="20" y1="52" x2="80" y2="52" stroke="rgba(251,191,36,0.9)" strokeWidth="0.6" />
@@ -22,7 +22,7 @@ function PoseOverlay({ mode }: { mode: PoseGuideMode }) {
         </>
       )}
 
-      {mode === 'side' && (
+      {(mode === 'side' || mode === 'raise_side') && (
         <>
           <circle cx="50" cy="14" r="2.2" fill="none" stroke="rgba(251,191,36,0.95)" strokeWidth="0.6" />
           <circle cx="50" cy="25" r="2.2" fill="none" stroke="rgba(52,211,153,0.95)" strokeWidth="0.6" />
@@ -31,18 +31,11 @@ function PoseOverlay({ mode }: { mode: PoseGuideMode }) {
         </>
       )}
 
-      {mode === 'back' && (
+      {(mode === 'back' || mode === 'raise_back') && (
         <>
           <line x1="22" y1="26" x2="78" y2="26" stroke="rgba(52,211,153,0.9)" strokeWidth="0.6" />
           <line x1="24" y1="52" x2="76" y2="52" stroke="rgba(251,191,36,0.9)" strokeWidth="0.6" />
           <rect x="34" y="26" width="32" height="16" rx="3" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="0.5" strokeDasharray="2 2" />
-        </>
-      )}
-
-      {mode === 'squat' && (
-        <>
-          <line x1="12" y1="58" x2="88" y2="58" stroke="rgba(251,191,36,0.9)" strokeWidth="0.7" strokeDasharray="3 2" />
-          <line x1="12" y1="78" x2="88" y2="78" stroke="rgba(52,211,153,0.9)" strokeWidth="0.6" />
         </>
       )}
     </svg>
@@ -153,7 +146,7 @@ export function LiveCameraCapture({
         className="w-full max-w-2xl space-y-3 rounded-3xl bg-white p-4 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-black text-slate-900">ガイド付きカメラ撮影（Alignment）</h2>
+          <h2 className="text-lg font-black text-slate-900">ガイド付きカメラ撮影</h2>
           <button
             type="button"
             aria-label="閉じる"

@@ -29,7 +29,6 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="管理者ダッシュボード"
-        subtitle={`AIエンジン: ${data.model}（${data.aiMode === 'gemini' ? 'Gemini API接続中' : 'デモモック動作'}）`}
         action={
           <Link to="/t/events">
             <Btn>

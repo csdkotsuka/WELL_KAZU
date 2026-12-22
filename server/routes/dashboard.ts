@@ -29,6 +29,7 @@ const mapEv = (r: EventRow): EventSummary => ({
   title: r.title,
   description: r.description,
   venue: r.venue,
+  venueAddress: null,
   startAt: r.start_at,
   endAt: r.end_at,
   capacity: r.capacity,

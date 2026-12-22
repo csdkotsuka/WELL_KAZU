@@ -195,6 +195,7 @@ prescriptionRoutes.get('/me/today', requireMember, async (c) => {
         title: nextEv.title,
         description: nextEv.description,
         venue: nextEv.venue,
+        venueAddress: null,
         startAt: nextEv.start_at,
         endAt: nextEv.end_at,
         capacity: nextEv.capacity,

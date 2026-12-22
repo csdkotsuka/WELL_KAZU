@@ -1,22 +1,29 @@
-import { Calendar, Check, ExternalLink, Flame, Heart, Printer, Sparkles } from 'lucide-react';
+import { Activity, Calendar, Check, ExternalLink, Flame, Heart, Printer, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { TodayChecklist } from '../../../shared/types';
+import type { PeriodicEvaluation, TodayChecklist } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
-import { DailyConditionCard } from '../../components/wellness/DailyConditionCard';
 import { CheckSheetCard } from '../../components/wellness/CheckSheetCard';
+import { CheckSheetRotateHint } from '../../components/wellness/CheckSheetTable';
+import { DailyConditionCard } from '../../components/wellness/DailyConditionCard';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst } from '../../lib/format';
 
 export function MemberHomePage() {
   const [data, setData] = useState<TodayChecklist | null>(null);
+  const [evals, setEvals] = useState<PeriodicEvaluation[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [justDoneMsg, setJustDoneMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setData(await api.get<TodayChecklist>('/me/today'));
+      const [today, evList] = await Promise.all([
+        api.get<TodayChecklist>('/me/today'),
+        api.get<PeriodicEvaluation[]>('/me/evaluations').catch(() => [] as PeriodicEvaluation[]),
+      ]);
+      setData(today);
+      setEvals(evList);
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     }
@@ -94,6 +101,83 @@ export function MemberHomePage() {
 
       {/* 美尻体操 30日チェック表 */}
       <CheckSheetCard />
+
+      {/* 体力測定・評価結果（日別推移を横並びで表示） */}
+      {evals.length > 0 && (
+        <GlassCard className="space-y-3">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-xl font-black text-slate-900">
+              <Activity className="h-6 w-6 text-orange-700" />
+              体力測定・評価結果
+            </h2>
+            <p className="text-sm font-bold text-slate-600">
+              測定日ごとの変化を横並びで確認できます。
+            </p>
+            <CheckSheetRotateHint />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] border-collapse text-center text-sm">
+              <thead>
+                <tr className="border-b-2 border-slate-300 text-slate-800">
+                  <th className="py-2 pr-3 text-left font-black whitespace-nowrap">測定項目</th>
+                  {evals.map((ev) => (
+                    <th key={ev.id} className="px-2.5 py-2 font-black whitespace-nowrap">
+                      {ev.evalDate.replaceAll('-', '/')}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 font-bold text-slate-900">
+                <tr>
+                  <td className="py-2 pr-3 text-left whitespace-nowrap">CS-30（立ち座り回数）</td>
+                  {evals.map((ev) => (
+                    <td key={ev.id} className="px-2.5 py-2 whitespace-nowrap">
+                      {ev.cs30 !== null ? `${ev.cs30} 回` : '-'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-left whitespace-nowrap">握力（右 / 左）</td>
+                  {evals.map((ev) => (
+                    <td key={ev.id} className="px-2.5 py-2 whitespace-nowrap">
+                      {ev.gripR !== null || ev.gripL !== null
+                        ? `${ev.gripR ?? '-'} / ${ev.gripL ?? '-'} kg`
+                        : '-'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-left whitespace-nowrap">片足立ち（右 / 左）</td>
+                  {evals.map((ev) => (
+                    <td key={ev.id} className="px-2.5 py-2 whitespace-nowrap">
+                      {ev.oneLegR !== null || ev.oneLegL !== null
+                        ? `${ev.oneLegR ?? '-'} / ${ev.oneLegL ?? '-'} 秒`
+                        : '-'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-left whitespace-nowrap">TUG（歩いて戻る時間）</td>
+                  {evals.map((ev) => (
+                    <td key={ev.id} className="px-2.5 py-2 whitespace-nowrap">
+                      {ev.tug !== null ? `${ev.tug} 秒` : '-'}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-left whitespace-nowrap">指輪っかテスト</td>
+                  {evals.map((ev) => (
+                    <td key={ev.id} className="px-2.5 py-2 whitespace-nowrap">
+                      {ev.ringTest === 'Y' ? '囲める' : ev.ringTest === 'N' ? '囲めない' : '-'}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </GlassCard>
+      )}
 
       {/* 次回イベント */}
       {data.nextEvent && (

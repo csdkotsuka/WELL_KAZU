@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import {
+  personalIntakeSchema,
   qrCheckinExistingSchema,
   qrLinkSchema,
   qrRegisterSchema,
@@ -10,7 +11,7 @@ import {
   therapistLoginSchema,
   updateMeSchema,
 } from '../../shared/schemas';
-import type { MemberSelfKarte, ParticipantStatus, QrEventInfo, QrInviteInfo } from '../../shared/types';
+import type { MemberSelfKarte, ParticipantStatus, PersonalIntakeData, QrEventInfo, QrInviteInfo } from '../../shared/types';
 import {
   clearAuthCookies,
   generateUniqueMemberCode,
@@ -196,6 +197,45 @@ authRoutes.put('/me/karte', requireAuth, async (c) => {
   return c.json({ data });
 });
 
+authRoutes.get('/me/personal-intake', requireAuth, async (c) => {
+  const user = c.get('user');
+  const row = await c.env.DB.prepare(
+    'SELECT data_json, agreed_at FROM personal_intakes WHERE member_id = ?',
+  )
+    .bind(user.id)
+    .first<{ data_json: string; agreed_at: string | null }>();
+  if (!row) return c.json({ data: null });
+  try {
+    const parsed = personalIntakeSchema.safeParse(JSON.parse(row.data_json));
+    if (!parsed.success) return c.json({ data: null });
+    const data: PersonalIntakeData = { ...parsed.data, agreedAt: row.agreed_at };
+    return c.json({ data });
+  } catch {
+    return c.json({ data: null });
+  }
+});
+
+authRoutes.put('/me/personal-intake', requireAuth, async (c) => {
+  const user = c.get('user');
+  const body = await parseBody(c, personalIntakeSchema);
+  const now = nowIso();
+  const agreedAt = body.agreed ? now : null;
+
+  await c.env.DB.prepare(
+    `INSERT INTO personal_intakes (member_id, data_json, agreed_at, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(member_id) DO UPDATE SET
+       data_json = excluded.data_json,
+       agreed_at = COALESCE(excluded.agreed_at, personal_intakes.agreed_at),
+       updated_at = excluded.updated_at`,
+  )
+    .bind(user.id, JSON.stringify(body), agreedAt, now)
+    .run();
+
+  const data: PersonalIntakeData = { ...body, agreedAt };
+  return c.json({ data });
+});
+
 // 会場QRコードの解決
 authRoutes.get('/auth/qr/event/:token', async (c) => {
   const token = c.req.param('token');
@@ -259,7 +299,7 @@ authRoutes.post('/auth/qr/register', async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare(
-      "INSERT INTO users (id, role, member_code, name, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, 'large', ?, ?)",
+      "INSERT INTO users (id, role, member_code, name, nickname, birth_date, font_scale, created_at, updated_at) VALUES (?, 'member', ?, ?, ?, ?, 'normal', ?, ?)",
     ).bind(memberId, memberCode, body.name, nickname, body.birthDate || null, now, now),
     c.env.DB.prepare('INSERT INTO member_profiles (user_id, therapist_id) VALUES (?, ?)').bind(memberId, ev.therapist_id),
     c.env.DB.prepare(

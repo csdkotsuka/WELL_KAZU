@@ -197,12 +197,14 @@ export function MemberLayout() {
     void refresh();
   }, [pathname, refresh]);
 
+  const unreadCommunity = me?.unreadCommunityCount ?? 0;
+
   const tabs = [
-    { to: '/m', label: '今日', icon: ClipboardList, end: true },
-    { to: '/m/events', label: '予約', icon: Calendar, end: false },
-    { to: '/m/community', label: '仲間', icon: HeartHandshake, end: false },
-    ...(me?.hasPersonal ? [{ to: '/m/posture', label: '姿勢', icon: Sparkles, end: false }] : []),
-    { to: '/m/me', label: 'マイページ', icon: User, end: false },
+    { to: '/m', label: '今日', icon: ClipboardList, end: true, badge: 0 },
+    { to: '/m/events', label: '予約', icon: Calendar, end: false, badge: 0 },
+    { to: '/m/community', label: '仲間', icon: HeartHandshake, end: false, badge: unreadCommunity },
+    ...(me?.hasPersonal ? [{ to: '/m/posture', label: 'パーソナル', icon: Sparkles, end: false, badge: 0 }] : []),
+    { to: '/m/me', label: 'マイページ', icon: User, end: false, badge: 0 },
   ];
 
   useEffect(() => {
@@ -283,7 +285,12 @@ export function MemberLayout() {
                       }
                     >
                       <Icon className="h-5 w-5" />
-                      <span>{t.label}</span>
+                      <span className="flex-1">{t.label}</span>
+                      {t.badge > 0 && (
+                        <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-black text-white">
+                          {t.badge > 99 ? '99+' : t.badge}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -314,15 +321,25 @@ export function MemberLayout() {
                 document.body.scrollTop = 0;
               }}
               className={({ isActive }) =>
-                `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-extrabold transition ${
+                `relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-extrabold transition ${
                   isActive
                     ? 'bg-gradient-to-br from-orange-600/95 to-amber-700/95 text-white shadow-md shadow-orange-800/25'
                     : 'text-slate-900/85 hover:bg-white/50'
                 }`
               }
             >
-              <Icon className="h-5 w-5" />
-              <span>{t.label}</span>
+              <span className="relative">
+                <Icon className="h-5 w-5" />
+                {t.badge > 0 && (
+                  <span
+                    aria-label={`新着 ${t.badge} 件`}
+                    className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-black text-white shadow"
+                  >
+                    {t.badge > 99 ? '99+' : t.badge}
+                  </span>
+                )}
+              </span>
+              <span className="whitespace-nowrap">{t.label}</span>
             </NavLink>
           );
         })}

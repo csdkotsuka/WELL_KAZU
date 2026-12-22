@@ -217,14 +217,16 @@ export const PT_ROM_MMT_TEMPLATES: readonly PtRomMmtTemplate[] = [
   { key: 'ankle_pf', joint: '足関節', motion: '底屈', refRom: 45 },
 ];
 
-// ---------- Alignment 統合: 姿勢ガイド種別 ----------
-export const POSE_GUIDE_MODES = ['front', 'side', 'back', 'squat'] as const;
+// ---------- 姿勢撮影ガイド種別（6方向） ----------
+export const POSE_GUIDE_MODES = ['front', 'side', 'back', 'raise_front', 'raise_side', 'raise_back'] as const;
 export type PoseGuideMode = (typeof POSE_GUIDE_MODES)[number];
 export const POSE_GUIDE_META: Record<PoseGuideMode, { label: string; hint: string }> = {
   front: { label: '正面', hint: '頭・肩・骨盤を中央の線に合わせてください' },
   side: { label: '側面', hint: '耳・肩・骨盤・外くるぶしを縦線に合わせてください' },
   back: { label: '背面', hint: '背骨と肩甲骨の左右差が分かるように立ってください' },
-  squat: { label: 'スクワット', hint: '膝とつま先の向きが見える位置で撮影してください' },
+  raise_front: { label: '両上肢挙上・正面', hint: '両腕をまっすぐ上にあげて正面から撮影してください' },
+  raise_side: { label: '両上肢挙上・側面', hint: '両腕をまっすぐ上にあげて側面から撮影してください' },
+  raise_back: { label: '両上肢挙上・背面', hint: '両腕をまっすぐ上にあげて背面から撮影してください' },
 };
 
 // ---------- 美尻体操 30日チェック表（イベントの6種目と統一） ----------

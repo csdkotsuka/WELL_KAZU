@@ -145,6 +145,7 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
   if (!row) return null;
 
   let hasPersonal = row.role === 'therapist';
+  let unreadCommunityCount = 0;
   if (row.role === 'member') {
     const p = await db
       .prepare(
@@ -159,6 +160,28 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
       .bind(row.id)
       .first();
     hasPersonal = Boolean(p);
+
+    try {
+      const c1 = await db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM cheers ch
+           JOIN feed_posts fp ON fp.id = ch.post_id
+           WHERE fp.member_id = ? AND ch.from_member_id != ? AND ch.seen_at IS NULL`,
+        )
+        .bind(row.id, row.id)
+        .first<{ cnt: number }>();
+      const c2 = await db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM feed_comments fc
+           JOIN feed_posts fp ON fp.id = fc.post_id
+           WHERE fp.member_id = ? AND fc.sender_id != ? AND fc.seen_at IS NULL`,
+        )
+        .bind(row.id, row.id)
+        .first<{ cnt: number }>();
+      unreadCommunityCount = (c1?.cnt ?? 0) + (c2?.cnt ?? 0);
+    } catch {
+      unreadCommunityCount = 0;
+    }
   }
 
   return {
@@ -170,6 +193,7 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
     email: row.email,
     fontScale: row.font_scale,
     hasPersonal,
+    unreadCommunityCount,
   };
 }
 
