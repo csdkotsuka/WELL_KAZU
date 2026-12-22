@@ -256,21 +256,23 @@ export interface MachineDefinition {
   id: string;
   name: string;
   category: '上半身' | '下半身' | '体幹';
+  targetMuscle: string;
+  imageUrl: string;
 }
 
 export const PSPO_MACHINES: readonly MachineDefinition[] = [
-  { id: 'chest_press', name: 'チェストプレス', category: '上半身' },
-  { id: 'pec_fly', name: 'ペックフライ / リアデルト', category: '上半身' },
-  { id: 'lat_pulldown', name: 'ラットプルダウン', category: '上半身' },
-  { id: 'seated_row', name: 'シーテッドロウ', category: '上半身' },
-  { id: 'shoulder_press', name: 'ショルダープレス', category: '上半身' },
-  { id: 'leg_press', name: 'レッグプレス', category: '下半身' },
-  { id: 'leg_extension', name: 'レッグエクステンション', category: '下半身' },
-  { id: 'leg_curl', name: 'レッグカール', category: '下半身' },
-  { id: 'hip_abduction', name: 'ヒップアブダクション（外転）', category: '下半身' },
-  { id: 'hip_adduction', name: 'ヒップアダクション（内転）', category: '下半身' },
-  { id: 'abdominal', name: 'アブドミナルクランチ', category: '体幹' },
-  { id: 'rotary_torso', name: 'ロータリートーソ', category: '体幹' },
-  { id: 'lower_back', name: 'ローワーバック（背筋）', category: '体幹' },
-  { id: 'smith_machine', name: 'スミスマシン', category: '下半身' },
+  { id: 'chest_press', name: 'チェストプレス', category: '上半身', targetMuscle: '大胸筋・三角筋・上腕三頭筋', imageUrl: '/machines/chest_press.jpg' },
+  { id: 'pec_fly', name: 'ペックフライ / リアデルト', category: '上半身', targetMuscle: '大胸筋・三角筋後部', imageUrl: '/machines/pec_fly.jpg' },
+  { id: 'lat_pulldown', name: 'ラットプルダウン', category: '上半身', targetMuscle: '広背筋・上腕二頭筋', imageUrl: '/machines/lat_pulldown.jpg' },
+  { id: 'seated_row', name: 'シーテッドロウ', category: '上半身', targetMuscle: '広背筋・僧帽筋・菱形筋', imageUrl: '/machines/seated_row.jpg' },
+  { id: 'shoulder_press', name: 'ショルダープレス', category: '上半身', targetMuscle: '三角筋・上腕三頭筋', imageUrl: '/machines/shoulder_press.jpg' },
+  { id: 'leg_press', name: 'レッグプレス', category: '下半身', targetMuscle: '大腿四頭筋・大臀筋・ハムストリングス', imageUrl: '/machines/leg_press.jpg' },
+  { id: 'leg_extension', name: 'レッグエクステンション', category: '下半身', targetMuscle: '大腿四頭筋', imageUrl: '/machines/leg_extension.jpg' },
+  { id: 'leg_curl', name: 'レッグカール', category: '下半身', targetMuscle: 'ハムストリングス', imageUrl: '/machines/leg_curl.jpg' },
+  { id: 'hip_abduction', name: 'ヒップアブダクション（外転）', category: '下半身', targetMuscle: '中臀筋・大腿筋膜張筋', imageUrl: '/machines/hip_abduction.png' },
+  { id: 'hip_adduction', name: 'ヒップアダクション（内転）', category: '下半身', targetMuscle: '内転筋群', imageUrl: '/machines/hip_abduction.png' },
+  { id: 'abdominal', name: 'アブドミナルクランチ', category: '体幹', targetMuscle: '腹直筋', imageUrl: '/machines/abdominal.jpg' },
+  { id: 'rotary_torso', name: 'ロータリートーソ', category: '体幹', targetMuscle: '内・外腹斜筋', imageUrl: '/machines/rotary_torso.jpg' },
+  { id: 'lower_back', name: 'ローワーバック（背筋）', category: '体幹', targetMuscle: '脊柱起立筋・腰背部', imageUrl: '/machines/lower_back.jpg' },
+  { id: 'smith_machine', name: 'スミスマシン', category: '下半身', targetMuscle: '大腿四頭筋・殿筋・体幹', imageUrl: '/machines/smith_machine.jpg' },
 ];

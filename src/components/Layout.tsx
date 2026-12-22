@@ -23,6 +23,9 @@ export function TherapistLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     void refresh();
   }, [pathname, refresh]);
 

@@ -163,12 +163,9 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
           />
           {liveStatus === 'listening' && (
             <p className="mt-2 rounded-xl border border-orange-200 bg-orange-50/90 px-3 py-2 text-sm font-bold text-orange-950">
-              {interimText ? `聞き取り中：${interimText}` : 'マイクで話しかけてください…（Gemini Live API）'}
+              {interimText ? `聞き取り中：${interimText}` : 'マイクで話しかけてください…'}
             </p>
           )}
-          <p className="mt-1 text-xs font-bold text-slate-600">
-            ※音声入力は Gemini Live API（`gemini-transcribe-live-1`・短命トークン接続）を利用しています。
-          </p>
         </div>
 
         <Btn disabled={busy || !note.trim()} onClick={() => void save()} className="w-full">
@@ -273,15 +270,10 @@ export function MachineLoadMatrixTab({ memberId }: { memberId: string }) {
   return (
     <GlassCard className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-            <Dumbbell className="h-5 w-5 text-orange-700" />
-            トレーニングマシン負荷記録（kg）
-          </h2>
-          <p className="text-xs font-bold text-slate-600">
-            愛媛県PSPOの主要マシン一覧です。入力欄から離れると自動保存されます。
-          </p>
-        </div>
+        <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+          <Dumbbell className="h-5 w-5 text-orange-700" />
+          トレーニングマシン負荷記録（kg）
+        </h2>
 
         <div className="flex items-center gap-2">
           <input
@@ -289,11 +281,18 @@ export function MachineLoadMatrixTab({ memberId }: { memberId: string }) {
             aria-label="追加する日付"
             value={newDate}
             onChange={(e) => setNewDate(e.target.value)}
-            className="min-h-11 rounded-2xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900"
+            className="min-h-12 w-40 rounded-2xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900"
           />
-          <Btn variant="secondary" onClick={addDateColumn} className="min-h-11 px-3 py-1.5 text-sm">
-            <Plus className="h-4 w-4" />
-            日付を追加
+          <Btn
+            variant="secondary"
+            onClick={addDateColumn}
+            className="min-h-12 shrink-0 gap-1.5 whitespace-nowrap px-3.5 py-1.5 text-sm leading-tight"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="text-center leading-tight">
+              <span className="block">日付を</span>
+              <span className="block">追加</span>
+            </span>
           </Btn>
         </div>
       </div>
@@ -305,7 +304,7 @@ export function MachineLoadMatrixTab({ memberId }: { memberId: string }) {
           <thead>
             <tr className="bg-slate-100 text-left">
               <th className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-2.5 text-xs font-black text-slate-800">
-                マシン名
+                マシン名・ターゲット筋
               </th>
               {dates.map((d) => (
                 <th
@@ -320,9 +319,19 @@ export function MachineLoadMatrixTab({ memberId }: { memberId: string }) {
           <tbody>
             {PSPO_MACHINES.map((m) => (
               <tr key={m.id} className="border-b border-slate-100 last:border-b-0">
-                <th className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-2 text-left align-middle">
-                  <span className="block text-sm font-extrabold text-slate-900">{m.name}</span>
-                  <span className="block text-[11px] font-bold text-slate-500">{m.category}</span>
+                <th className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2.5 py-2 text-left align-middle">
+                  <div className="flex min-w-44 max-w-60 items-center gap-2.5">
+                    <img
+                      src={m.imageUrl}
+                      alt={m.name}
+                      loading="lazy"
+                      className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5"
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-sm leading-snug font-extrabold text-slate-900">{m.name}</span>
+                      <span className="block text-[11px] leading-snug font-bold text-slate-600">{m.targetMuscle}</span>
+                    </div>
+                  </div>
                 </th>
                 {dates.map((d) => {
                   const key = `${m.id}__${d}`;
@@ -356,6 +365,17 @@ export function MachineLoadMatrixTab({ memberId }: { memberId: string }) {
           </tbody>
         </table>
       </div>
+      <p className="text-right text-[11px] font-bold text-slate-500">
+        ※マシン画像引用：
+        <a
+          href="https://pspo.jp/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-slate-700"
+        >
+          P・SPO
+        </a>
+      </p>
     </GlassCard>
   );
 }
