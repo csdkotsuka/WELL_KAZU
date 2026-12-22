@@ -34,7 +34,7 @@ export function PersonalPage() {
   // 新規顧客クイック登録モーダル
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newBirth, setNewBirth] = useState('1955-01-01');
+  const [newBirth, setNewBirth] = useState('');
   const [newGender, setNewGender] = useState('女性');
   const [busy, setBusy] = useState(false);
 
@@ -322,12 +322,11 @@ export function PersonalPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="qm-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
-                生年月日
+                生年月日（任意）
               </label>
               <input
                 id="qm-birth"
                 type="date"
-                required
                 value={newBirth}
                 onChange={(e) => setNewBirth(e.target.value)}
                 className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"

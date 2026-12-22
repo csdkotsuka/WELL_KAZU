@@ -105,7 +105,7 @@ export const memberInputSchema = z.object({
   name: z.string().trim().min(1).max(40),
   nameKana: z.string().max(40).optional(),
   nickname: z.string().max(20).optional(),
-  birthDate: isoDate,
+  birthDate: z.union([isoDate, z.literal(''), z.null()]).optional(),
   gender: z.string().max(10).optional(),
   phone: z.string().max(20).optional(),
   notes: z.string().max(2000).optional(),
@@ -292,7 +292,7 @@ export const periodicEvalInputSchema = z.object({
 // ---------- 美尻体操 30日チェック表 ----------
 export const checkSheetDayInputSchema = z.object({
   checkedDate: isoDate.nullable().optional(),
-  items: z.array(z.enum(['mermaid', 'tiptoe', 'airplane', 'twist'])).max(4),
+  items: z.array(z.enum(['mermaid', 'pelvis', 'marching', 'tiptoe', 'airplane', 'twist'])).max(6),
 });
 
 export const checkSheetGoalInputSchema = z.object({

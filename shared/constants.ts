@@ -227,15 +227,17 @@ export const POSE_GUIDE_META: Record<PoseGuideMode, { label: string; hint: strin
   squat: { label: 'スクワット', hint: '膝とつま先の向きが見える位置で撮影してください' },
 };
 
-// ---------- 美尻体操 30日チェック表 ----------
-export const CHECK_SHEET_ITEM_IDS = ['mermaid', 'tiptoe', 'airplane', 'twist'] as const;
+// ---------- 美尻体操 30日チェック表（イベントの6種目と統一） ----------
+export const CHECK_SHEET_ITEM_IDS = ['mermaid', 'pelvis', 'marching', 'tiptoe', 'airplane', 'twist'] as const;
 export type CheckSheetItemId = (typeof CHECK_SHEET_ITEM_IDS)[number];
 
 export const CHECK_SHEET_EXERCISES: readonly { id: CheckSheetItemId; num: number; label: string }[] = [
   { id: 'mermaid', num: 1, label: 'マーメイド伸び' },
-  { id: 'tiptoe', num: 2, label: 'つま先3秒キープ' },
-  { id: 'airplane', num: 3, label: '飛行機ポーズ' },
-  { id: 'twist', num: 4, label: '踏み込みツイスト' },
+  { id: 'pelvis', num: 2, label: '骨盤ゆらゆら' },
+  { id: 'marching', num: 3, label: '座って足踏み・股上げ' },
+  { id: 'tiptoe', num: 4, label: 'つま先3秒キープ' },
+  { id: 'airplane', num: 5, label: '飛行機ポーズ' },
+  { id: 'twist', num: 6, label: '踏み込みツイスト' },
 ];
 
 export const CHECK_SHEET_MILESTONES: Record<number, string> = {

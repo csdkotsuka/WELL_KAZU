@@ -346,7 +346,7 @@ export interface PeriodicEvaluation {
 export interface CheckSheetEntry {
   dayNumber: number;
   checkedDate: string | null;
-  items: ('mermaid' | 'tiptoe' | 'airplane' | 'twist')[];
+  items: ('mermaid' | 'pelvis' | 'marching' | 'tiptoe' | 'airplane' | 'twist')[];
   updatedAt: string;
 }
 

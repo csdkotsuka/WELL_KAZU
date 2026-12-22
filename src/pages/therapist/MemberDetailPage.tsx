@@ -7,27 +7,26 @@ import {
   FileText,
   Mic,
   Printer,
-  QrCode,
-  RefreshCw,
   Sparkles,
   Trash2,
   User,
   X,
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PARTICIPANT_STATUS_LABEL, RISK_TAGS, type RiskTagCode } from '../../../shared/constants';
-import type { MemberDetail, TimelineItem } from '../../../shared/types';
+import type { MemberCheckSheetSummary, MemberDetail, TimelineItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import { CheckSheetMatrix } from '../../components/wellness/CheckSheetTable';
 import { PeriodicEvalSection } from '../../components/wellness/PeriodicEvalSection';
 import { ApiClientError, api } from '../../lib/api';
-import { absUrl, formatDateJst, formatDateTimeJst } from '../../lib/format';
+import { formatDateJst, formatDateTimeJst } from '../../lib/format';
 
 export function MemberDetailPage() {
   const { id } = useParams();
   const [member, setMember] = useState<MemberDetail | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
+  const [checkSheet, setCheckSheet] = useState<MemberCheckSheetSummary | null>(null);
   const [tab, setTab] = useState<'profile' | 'eval' | 'posture' | 'prescription' | 'timeline'>('profile');
   const [filterKind, setFilterKind] = useState<string>('all');
   const [showIntakeForm, setShowIntakeForm] = useState(false);
@@ -56,12 +55,14 @@ export function MemberDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [m, tl] = await Promise.all([
+      const [m, tl, sheets] = await Promise.all([
         api.get<MemberDetail>(`/members/${id}`),
         api.get<TimelineItem[]>(`/members/${id}/timeline${filterKind === 'all' ? '' : `?types=${filterKind}`}`),
+        api.get<MemberCheckSheetSummary[]>('/check-sheets').catch(() => [] as MemberCheckSheetSummary[]),
       ]);
       setMember(m);
       setTimeline(tl);
+      setCheckSheet(sheets.find((s) => s.memberId === id) ?? null);
       setEditName(m.name);
       setEditNameKana(m.nameKana ?? '');
       setEditNickname(m.nickname ?? '');
@@ -153,12 +154,6 @@ export function MemberDetailPage() {
     }
   }
 
-  async function reissueInvite() {
-    if (!id) return;
-    await api.post(`/members/${id}/invite`);
-    await load();
-  }
-
   async function revokeDevice(deviceId: string) {
     if (!id) return;
     await api.del(`/members/${id}/devices/${deviceId}`);
@@ -166,8 +161,6 @@ export function MemberDetailPage() {
   }
 
   if (!member) return <LoadingCard />;
-
-  const inviteUrl = member.inviteCode ? absUrl(`/q/i/${member.inviteCode}`) : '';
 
   return (
     <div className="space-y-5">
@@ -191,7 +184,7 @@ export function MemberDetailPage() {
             ['profile', '基本情報・問診'],
             ['eval', '体力測定・カルテ'],
             ...(member.hasPersonal ? ([['posture', '姿勢分析']] as const) : []),
-            ['prescription', '自主トレ・招待QR'],
+            ['prescription', '自主トレ・チェックリスト'],
             ['timeline', '履歴'],
           ] as const
         ).map(([k, label]) => (
@@ -574,14 +567,38 @@ export function MemberDetailPage() {
         </GlassCard>
       )}
 
-      {/* タブ3: 自主トレ処方・招待QR */}
+      {/* タブ3: 自主トレ処方・チェックリスト（統一表示・読み取り専用） */}
       {tab === 'prescription' && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
+          <GlassCard className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+                  <ClipboardList className="h-5 w-5 text-orange-700" />
+                  30日チェックリスト（統一表示）
+                </h2>
+                {checkSheet?.goalText && (
+                  <p className="mt-0.5 text-sm font-bold text-slate-700">目標: {checkSheet.goalText}</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-xs font-black">
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-950">
+                  2種目以上: {checkSheet?.qualifiedDays ?? 0} / 30日
+                </span>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-800">
+                  記録日数: {checkSheet?.completedDays ?? 0}日
+                </span>
+              </div>
+            </div>
+
+            <CheckSheetMatrix entries={checkSheet?.entries ?? []} />
+          </GlassCard>
+
           <GlassCard className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-                <ClipboardList className="h-5 w-5 text-sky-700" />
-                自主トレ処方・チェックリスト
+                <ClipboardList className="h-5 w-5 text-orange-700" />
+                個別自主トレ処方
               </h2>
               <Link to={`/t/members/${member.id}/prescriptions/new`}>
                 <Btn>
@@ -592,12 +609,12 @@ export function MemberDetailPage() {
             </div>
 
             {member.activePrescription ? (
-              <div className="rounded-2xl bg-white/90 p-4 space-y-2">
+              <div className="space-y-2 rounded-2xl bg-white/90 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-base font-black text-slate-900">{member.activePrescription.title}</p>
                   <Link
                     to={`/print/prescriptions/${member.activePrescription.id}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-orange-800 hover:bg-slate-50"
                   >
                     <Printer className="h-3.5 w-3.5" />
                     A4印刷（持ち帰り用）
@@ -611,34 +628,6 @@ export function MemberDetailPage() {
               </div>
             ) : (
               <p className="text-sm font-bold text-slate-600">現在有効な自主トレ処方はありません。</p>
-            )}
-          </GlassCard>
-
-          <GlassCard className="space-y-3 text-center">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-                <QrCode className="h-5 w-5 text-sky-700" />
-                専用 招待QRコード
-              </h2>
-              <Btn variant="secondary" onClick={() => void reissueInvite()}>
-                <RefreshCw className="h-4 w-4" />
-                再発行
-              </Btn>
-            </div>
-            <p className="text-sm font-bold text-slate-700">会員ID: {member.memberCode ?? '未発行'}</p>
-            {inviteUrl ? (
-              <>
-                <div className="my-3 flex justify-center rounded-3xl border-2 border-slate-200 bg-white p-4">
-                  <QRCodeSVG value={inviteUrl} size={200} level="M" />
-                </div>
-                <div className="rounded-2xl bg-slate-100 p-2.5 text-xs font-bold break-all text-slate-700">
-                  <a href={inviteUrl} target="_blank" rel="noreferrer" className="underline">
-                    {inviteUrl}
-                  </a>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm font-bold text-slate-600">「再発行」を押すと招待QRコードを生成します。</p>
             )}
           </GlassCard>
         </div>

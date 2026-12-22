@@ -61,7 +61,7 @@ export function EventDetailPage() {
   const [addMemberId, setAddMemberId] = useState('');
   const [showNewMember, setShowNewMember] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newBirth, setNewBirth] = useState('1955-01-01');
+  const [newBirth, setNewBirth] = useState('');
 
   // イベント情報編集
   const [editTitle, setEditTitle] = useState('');
@@ -772,12 +772,11 @@ export function EventDetailPage() {
           </div>
           <div>
             <label htmlFor="ev-new-birth" className="mb-1 block text-sm font-extrabold text-slate-800">
-              生年月日
+              生年月日（任意）
             </label>
             <input
               id="ev-new-birth"
               type="date"
-              required
               value={newBirth}
               onChange={(e) => setNewBirth(e.target.value)}
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"

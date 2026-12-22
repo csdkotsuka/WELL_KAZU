@@ -73,8 +73,8 @@ export function DashboardPage() {
                         出席 {ev.attendedCount} 名 / 予約 {ev.reservedCount} 名（定員 {ev.capacity}）
                       </p>
                     </div>
-                    <Link to={`/t/events/${ev.id}`}>
-                      <Btn>開く</Btn>
+                    <Link to={`/t/events/${ev.id}`} className="shrink-0">
+                      <Btn className="whitespace-nowrap">開く</Btn>
                     </Link>
                   </div>
                 </li>

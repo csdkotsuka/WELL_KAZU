@@ -21,7 +21,7 @@ export function MembersPage() {
 
   const [name, setName] = useState('');
   const [nameKana, setNameKana] = useState('');
-  const [birthDate, setBirthDate] = useState('1955-01-01');
+  const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState('女性');
   const [busy, setBusy] = useState(false);
 
@@ -141,12 +141,11 @@ export function MembersPage() {
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="m-birth" className="mb-1 block text-sm font-extrabold text-slate-800">
-                    生年月日
+                    生年月日（任意）
                   </label>
                   <input
                     id="m-birth"
                     type="date"
-                    required
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
                     className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
