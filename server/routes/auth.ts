@@ -521,10 +521,10 @@ authRoutes.post('/auth/qr/link', async (c) => {
   return c.json({ data: me });
 });
 
-// かんたんログイン用の参加者一覧（名前・ニックネームのみ）
+// かんたんログイン用の参加者一覧（全員分を返す）
 authRoutes.get('/auth/quick-members', async (c) => {
   const rows = await c.env.DB.prepare(
-    "SELECT id, name, nickname, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC, name ASC",
+    "SELECT id, name, nickname, member_code FROM users WHERE role = 'member' ORDER BY name_kana ASC, name ASC",
   ).all<{ id: string; name: string; nickname: string | null; member_code: string | null }>();
   return c.json({
     data: rows.results.map((r) => ({ id: r.id, name: r.name, nickname: r.nickname, memberCode: r.member_code })),

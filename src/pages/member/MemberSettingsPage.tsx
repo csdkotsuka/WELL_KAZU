@@ -1,10 +1,11 @@
-import { CheckCircle2, ClipboardList, LogOut, Mail, User } from 'lucide-react';
+import { CheckCircle2, ClipboardList, LogOut, Mail, RefreshCw, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthProvidersStatus, FontScale, Me, MemberSelfKarte } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
 import { memberDisplayName } from '../../lib/format';
+import { refreshPwaApp } from '../../lib/pwa';
 
 const PAIN_AREA_OPTIONS = ['首', '肩', '背中', '腰', '股関節', '膝', '足首・足裏', '特になし'] as const;
 const HISTORY_OPTIONS = ['高血圧', '糖尿病', '骨粗鬆症', '心疾患', '腰痛・ヘルニア', '変形性膝関節症', 'めまい', '特になし'] as const;
@@ -19,6 +20,7 @@ export function MemberSettingsPage() {
   const [notifyLine, setNotifyLine] = useState(me?.notifyLine ?? true);
   const [providers, setProviders] = useState<AuthProvidersStatus | null>(null);
   const [saved, setSaved] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // マイカルテ（問診情報）
@@ -479,6 +481,20 @@ export function MemberSettingsPage() {
           )}
         </form>
       </GlassCard>
+
+      <Btn
+        variant="secondary"
+        senior
+        className="w-full"
+        disabled={updating}
+        onClick={() => {
+          setUpdating(true);
+          void refreshPwaApp();
+        }}
+      >
+        <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+        {updating ? '更新中…' : 'アプリを最新版にする'}
+      </Btn>
 
       <Btn variant="secondary" senior className="w-full" onClick={() => void logout()}>
         <LogOut className="h-5 w-5" />

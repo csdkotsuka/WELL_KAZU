@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   Settings,
   Sparkles,
   User,
@@ -17,11 +18,13 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/authContext';
 import { memberDisplayName } from '../lib/format';
+import { refreshPwaApp } from '../lib/pwa';
 
 export function TherapistLayout() {
   const { me, refresh, logout } = useAuth();
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -144,6 +147,18 @@ export function TherapistLayout() {
               <p className="text-sm font-bold text-slate-700">ログイン中：{me?.name}</p>
               <button
                 type="button"
+                disabled={updating}
+                onClick={() => {
+                  setUpdating(true);
+                  void refreshPwaApp();
+                }}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-base font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+                {updating ? '更新中…' : 'アプリを最新版にする'}
+              </button>
+              <button
+                type="button"
                 onClick={() => void logout()}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white text-base font-extrabold text-slate-900"
               >
@@ -197,6 +212,7 @@ export function MemberLayout() {
   const { me, refresh } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -303,6 +319,21 @@ export function MemberLayout() {
                   );
                 })}
               </nav>
+            </div>
+
+            <div className="border-t border-slate-200 pt-4">
+              <button
+                type="button"
+                disabled={updating}
+                onClick={() => {
+                  setUpdating(true);
+                  void refreshPwaApp();
+                }}
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-lg font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
+                {updating ? '更新中…' : 'アプリを最新版にする'}
+              </button>
             </div>
           </div>
         </div>

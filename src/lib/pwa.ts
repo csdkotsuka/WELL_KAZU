@@ -1,10 +1,7 @@
-const LAST_ACTIVE_KEY = 'wl_last_active_at';
-// 30分以上ぶりにアプリを開いたときに自動で最新状態へ更新する
-const AUTO_UPDATE_IDLE_MS = 30 * 60 * 1000;
-
 /**
- * PWAのキャッシュ・Service Workerをクリアして最新状態のアプリとDBデータを再読み込みする。
- * 認証クッキーは保持されるため、ログイン状態を維持したまま最新化できる。
+ * PWAのキャッシュ・Service Workerを安全に更新して最新版のアプリを読み込む。
+ * 認証クッキー・localStorage・ホーム画面アイコンは保持されるため、
+ * ログインやり直しやPWA再追加なしで最新版へ切り替えられる。
  */
 export async function refreshPwaApp(): Promise<void> {
   try {
@@ -16,61 +13,66 @@ export async function refreshPwaApp(): Promise<void> {
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(
         regs.map(async (reg) => {
-          await reg.update();
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          try {
+            await reg.update();
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          } catch {
+            // 個別SW更新失敗は無視
           }
         }),
       );
     }
   } catch {
-    // キャッシュAPIが利用できない環境でもリロードは実行する
+    // キャッシュAPI無効環境でも遷移は続行
   }
-  window.location.reload();
+
+  // キャッシュバストパラメータを付けて最新HTMLを取得（PWAアイコン・Cookieは維持）
+  const url = new URL(window.location.href);
+  url.searchParams.set('_v', String(Date.now()));
+  window.location.replace(url.toString());
 }
 
 /**
- * 久しぶりにアプリを開いた際（デフォルト30分以上経過）に自動更新するリスナーを登録する。
+ * 起動時・復帰時に安全に最新版の有無だけ確認する。
+ * 強制リロードはiOS/Android PWAでの真っ白画面の原因になるため行わず、
+ * 更新クエリパラメータ（_v）の掃除とSW更新確認のみ行う。
  */
-export function setupAutoPwaUpdate(idleMs: number = AUTO_UPDATE_IDLE_MS): () => void {
-  const saveActive = () => {
-    try {
-      window.localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
-    } catch {
-      // localStorage 無効時は無視
+export function setupAutoPwaUpdate(): () => void {
+  // refreshPwaApp() 直後のキャッシュバスト用パラメータをアドレスバーから取り除く
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('_v')) {
+      url.searchParams.delete('_v');
+      window.history.replaceState(null, '', url.toString());
     }
+  } catch {
+    // ignore
+  }
+
+  const checkServiceWorker = () => {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => {
+        for (const reg of regs) {
+          void reg.update().catch(() => {});
+        }
+      })
+      .catch(() => {});
   };
 
-  const checkAndRefresh = () => {
-    try {
-      const now = Date.now();
-      const raw = window.localStorage.getItem(LAST_ACTIVE_KEY);
-      const last = raw ? Number(raw) : 0;
-      saveActive();
-      if (last > 0 && Number.isFinite(last) && now - last >= idleMs) {
-        void refreshPwaApp();
-      }
-    } catch {
-      // 無視
-    }
-  };
-
-  // 初回マウント時にチェック
-  checkAndRefresh();
+  checkServiceWorker();
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'visible') {
-      checkAndRefresh();
-    } else {
-      saveActive();
+      checkServiceWorker();
     }
   };
 
   document.addEventListener('visibilitychange', onVisibilityChange);
-  window.addEventListener('pagehide', saveActive);
-
   return () => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('pagehide', saveActive);
   };
 }

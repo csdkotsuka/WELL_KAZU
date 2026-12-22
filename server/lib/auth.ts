@@ -152,23 +152,37 @@ export const requireTherapist = requireRole('therapist');
 export const requireMember = requireRole('member');
 
 export async function getMe(db: D1Database, userId: string): Promise<Me | null> {
-  const row = await db
-    .prepare(
-      'SELECT id, role, name, nickname, member_code, email, password_hash, font_scale, notify_email, notify_line FROM users WHERE id = ?',
-    )
-    .bind(userId)
-    .first<{
-      id: string;
-      role: Role;
-      name: string;
-      nickname: string | null;
-      member_code: string | null;
-      email: string | null;
-      password_hash: string | null;
-      font_scale: 'normal' | 'large' | 'xlarge';
-      notify_email: number | null;
-      notify_line: number | null;
-    }>();
+  type UserMeRow = {
+    id: string;
+    role: Role;
+    name: string;
+    nickname: string | null;
+    member_code: string | null;
+    email: string | null;
+    password_hash: string | null;
+    font_scale: 'normal' | 'large' | 'xlarge';
+    notify_email: number | null;
+    notify_line: number | null;
+  };
+
+  let row: UserMeRow | null = null;
+  try {
+    row = await db
+      .prepare(
+        'SELECT id, role, name, nickname, member_code, email, password_hash, font_scale, notify_email, notify_line FROM users WHERE id = ?',
+      )
+      .bind(userId)
+      .first<UserMeRow>();
+  } catch {
+    // 0013 マイグレーション未適用時のフォールバック（管理者ログイン・Passkeyを止めない）
+    const legacy = await db
+      .prepare('SELECT id, role, name, nickname, member_code, email, password_hash, font_scale FROM users WHERE id = ?')
+      .bind(userId)
+      .first<Omit<UserMeRow, 'notify_email' | 'notify_line'>>();
+    if (legacy) {
+      row = { ...legacy, notify_email: 1, notify_line: 1 };
+    }
+  }
   if (!row) return null;
 
   const authProviders: ('line' | 'google' | 'email')[] = [];
