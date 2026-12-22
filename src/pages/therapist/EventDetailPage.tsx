@@ -333,20 +333,20 @@ export function EventDetailPage() {
       <ErrorBanner message={err} />
 
       {/* タブ切り替え（編集ボタンは右上に別配置） */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:gap-2">
         {(ev.type === 'personal'
           ? ([
               ['participants', `対象者 (${participants.length})`],
               ['pt_eval', '理学的検査'],
               ['machines', 'マシン負荷'],
-              ['progress', 'チェックリスト進捗'],
-              ['broadcast', '復習メニュー'],
+              ['progress', 'チェックリスト'],
+              ['broadcast', 'ホームex.'],
             ] as const)
           : ([
               ['participants', `参加者 (${participants.length})`],
-              ['progress', `チェックリスト進捗`],
-              ['risk', 'リスク別グループ'],
-              ['broadcast', '復習メニュー'],
+              ['progress', 'チェックリスト'],
+              ['risk', 'リスク別'],
+              ['broadcast', 'ホームex.'],
             ] as const)
         ).map(([k, label]) => (
           <button
@@ -356,7 +356,7 @@ export function EventDetailPage() {
               setTab(k);
               setEditSaved(false);
             }}
-            className={`min-h-12 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition ${
+            className={`min-h-12 shrink-0 whitespace-nowrap rounded-2xl px-2.5 py-2.5 text-sm font-extrabold transition sm:px-4 ${
               tab === k
                 ? 'bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
                 : 'bg-white/85 text-slate-900 hover:bg-white'
