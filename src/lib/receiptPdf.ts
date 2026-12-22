@@ -456,6 +456,13 @@ function buildSinglePageA4PdfFromJpeg(jpegBytes: Uint8Array, widthPx: number, he
   return out;
 }
 
+export async function renderReceiptToJpegBlob(receipt: ReceiptData): Promise<Blob> {
+  const jpegBytes = await renderReceiptToJpegBytes(receipt);
+  const copy = new Uint8Array(jpegBytes.length);
+  copy.set(jpegBytes);
+  return new Blob([copy.buffer], { type: 'image/jpeg' });
+}
+
 export async function generateReceiptPdfBlob(receipt: ReceiptData): Promise<Blob> {
   const jpegBytes = await renderReceiptToJpegBytes(receipt);
   const pdfBytes = buildSinglePageA4PdfFromJpeg(jpegBytes, PAGE_W_PX, PAGE_H_PX);

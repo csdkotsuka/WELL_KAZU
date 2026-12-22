@@ -305,16 +305,34 @@ export function EventDetailPage() {
           </Link>
         }
         action={
-          <Btn onClick={() => setShowQr(true)}>
-            <QrCode className="h-4 w-4" />
-            受付QRを表示
-          </Btn>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTab(tab === 'edit' ? 'participants' : 'edit');
+                setEditSaved(false);
+              }}
+              aria-pressed={tab === 'edit'}
+              className={`inline-flex min-h-12 items-center gap-1.5 whitespace-nowrap rounded-2xl border-2 px-4 py-2 text-sm font-extrabold transition ${
+                tab === 'edit'
+                  ? 'border-orange-700 bg-gradient-to-br from-orange-600 to-orange-700 text-white shadow-sm'
+                  : 'border-slate-900 bg-white/95 text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Pencil className="h-4 w-4 shrink-0" />
+              <span>{tab === 'edit' ? '編集中' : '編集'}</span>
+            </button>
+            <Btn onClick={() => setShowQr(true)} className="whitespace-nowrap">
+              <QrCode className="h-4 w-4 shrink-0" />
+              受付QRを表示
+            </Btn>
+          </div>
         }
       />
 
       <ErrorBanner message={err} />
 
-      {/* タブ切り替え（パーソナルでは理学的検査・マシン負荷・予定/料金編集を表示） */}
+      {/* タブ切り替え（編集ボタンは右上に別配置） */}
       <div className="flex flex-wrap gap-2">
         {(ev.type === 'personal'
           ? ([
@@ -323,14 +341,12 @@ export function EventDetailPage() {
               ['machines', 'マシン負荷'],
               ['progress', 'チェックリスト進捗'],
               ['broadcast', '復習メニュー'],
-              ['edit', '予定・料金編集'],
             ] as const)
           : ([
               ['participants', `参加者 (${participants.length})`],
               ['progress', `チェックリスト進捗`],
               ['risk', 'リスク別グループ'],
               ['broadcast', '復習メニュー'],
-              ['edit', 'イベント情報編集'],
             ] as const)
         ).map(([k, label]) => (
           <button

@@ -102,7 +102,7 @@ members = [
 for mid, code, name, kana, inv in members:
     out.append(
         f"INSERT INTO users (id,role,member_code,invite_code,invite_expires_at,name,name_kana,nickname,birth_date,font_scale,created_at,updated_at) VALUES "
-        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},{q(kana)},{q(name)},NULL,'large',{NOW},{NOW});")
+        f"({q(mid)},'member',{q(code)},{q(inv)},'2099-12-31T00:00:00.000Z',{q(name)},{q(kana)},{q(name)},NULL,'normal',{NOW},{NOW});")
     out.append(f"INSERT INTO member_profiles (user_id,therapist_id,gender,phone,notes) VALUES ({q(mid)},'t1',NULL,NULL,NULL);")
 
 # ---------- エクササイズ ----------

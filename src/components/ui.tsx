@@ -62,13 +62,13 @@ export function PageHeader({
   backTo?: ReactNode;
 }) {
   return (
-    <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="space-y-1">
+    <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 flex-1 space-y-1">
         {backTo}
-        <h1 className="text-2xl font-black tracking-tight text-slate-900">{title}</h1>
+        <h1 className="break-words text-2xl font-black tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="text-sm font-bold text-slate-700">{subtitle}</p>}
       </div>
-      {action && <div className="flex items-center gap-2">{action}</div>}
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
   );
 }
