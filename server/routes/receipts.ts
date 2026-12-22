@@ -13,7 +13,81 @@ import { fail, jstDate, nowIso, parseBody, uid } from '../lib/util';
 
 export const receiptRoutes = new Hono<AppEnv>();
 
+let receiptsSchemaVerified = false;
+
+/**
+ * 本番D1で 0014_receipts_and_fees.sql が未適用の場合でも動作を止めないための冪等なスキーマ補完。
+ * 既に適用済みの場合は isolate 内で1回だけ確認してスキップする。
+ */
+export async function ensureReceiptsSchema(db: D1Database, force = false): Promise<void> {
+  if (receiptsSchemaVerified && !force) return;
+  try {
+    const cols = await db.prepare('PRAGMA table_info(events)').all<{ name: string }>();
+    const hasFee = cols.results.some((c) => c.name === 'fee');
+    if (!hasFee) {
+      try {
+        await db.prepare('ALTER TABLE events ADD COLUMN fee INTEGER NOT NULL DEFAULT 0').run();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (!msg.includes('duplicate column')) throw err;
+      }
+    }
+
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS app_settings (
+           key TEXT PRIMARY KEY,
+           value TEXT NOT NULL,
+           updated_at TEXT NOT NULL
+         )`,
+      )
+      .run();
+
+    const now = nowIso();
+    await db.batch([
+      db
+        .prepare('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)')
+        .bind('personal_hourly_rate', String(DEFAULT_APP_SETTINGS.personalHourlyRate), now),
+      db
+        .prepare('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)')
+        .bind('issuer_postal_code', DEFAULT_APP_SETTINGS.issuerPostalCode, now),
+      db
+        .prepare('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)')
+        .bind('issuer_address', DEFAULT_APP_SETTINGS.issuerAddress, now),
+      db
+        .prepare('INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)')
+        .bind('issuer_name', DEFAULT_APP_SETTINGS.issuerName, now),
+    ]);
+
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS receipts (
+           id TEXT PRIMARY KEY,
+           receipt_number TEXT NOT NULL UNIQUE,
+           event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+           member_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+           recipient_name TEXT NOT NULL,
+           amount INTEGER NOT NULL,
+           description TEXT NOT NULL,
+           issued_at TEXT NOT NULL,
+           created_at TEXT NOT NULL,
+           UNIQUE(event_id, member_id)
+         )`,
+      )
+      .run();
+
+    await db
+      .prepare('CREATE INDEX IF NOT EXISTS idx_receipts_member ON receipts(member_id, issued_at DESC)')
+      .run();
+
+    receiptsSchemaVerified = true;
+  } catch {
+    // 権限や一時エラー時は次回リトライできるようにフラグを立てない
+  }
+}
+
 export async function loadAppSettings(db: D1Database): Promise<AppSettings> {
+  await ensureReceiptsSchema(db);
   const settings: AppSettings = {
     personalHourlyRate: DEFAULT_APP_SETTINGS.personalHourlyRate,
     issuerPostalCode: DEFAULT_APP_SETTINGS.issuerPostalCode,
@@ -126,6 +200,7 @@ receiptRoutes.get('/settings', requireTherapist, async (c) => {
 
 // 管理者設定の更新
 receiptRoutes.patch('/settings', requireTherapist, async (c) => {
+  await ensureReceiptsSchema(c.env.DB);
   const body = await parseBody(c, appSettingsUpdateSchema);
   const now = nowIso();
   const pairs: Array<[string, string]> = [

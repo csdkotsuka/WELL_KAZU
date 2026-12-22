@@ -14,7 +14,7 @@ import {
   upsertGoogleCalendarEvent,
 } from '../services/gcal';
 import { sendEventReservationNotice } from '../services/notify';
-import { loadAppSettings } from './receipts';
+import { ensureReceiptsSchema, loadAppSettings } from './receipts';
 
 export const eventRoutes = new Hono<AppEnv>();
 
@@ -124,6 +124,8 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
   const token = randomToken(16);
   const now = nowIso();
   const computedStatus = computeEventStatus(body.status ?? 'scheduled', body.startAt, body.endAt);
+
+  await ensureReceiptsSchema(c.env.DB);
 
   let fee = body.fee ?? 0;
   if (body.type === 'personal' && body.fee === undefined) {
@@ -328,7 +330,18 @@ eventRoutes.patch('/events/:id', requireTherapist, async (c) => {
   if (sets.length) {
     sets.push('updated_at = ?');
     vals.push(nowIso(), id);
-    await c.env.DB.prepare(`UPDATE events SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
+    await ensureReceiptsSchema(c.env.DB);
+    try {
+      await c.env.DB.prepare(`UPDATE events SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('no such column') && msg.includes('fee')) {
+        await ensureReceiptsSchema(c.env.DB, true);
+        await c.env.DB.prepare(`UPDATE events SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
+      } else {
+        throw err;
+      }
+    }
   }
 
   const updated = await c.env.DB.prepare(
