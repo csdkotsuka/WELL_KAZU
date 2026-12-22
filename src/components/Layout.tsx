@@ -212,7 +212,6 @@ export function MemberLayout() {
   const { me, refresh } = useAuth();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -319,21 +318,6 @@ export function MemberLayout() {
                   );
                 })}
               </nav>
-            </div>
-
-            <div className="border-t border-slate-200 pt-4">
-              <button
-                type="button"
-                disabled={updating}
-                onClick={() => {
-                  setUpdating(true);
-                  void refreshPwaApp();
-                }}
-                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 text-lg font-extrabold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
-              >
-                <RefreshCw className={`h-5 w-5 ${updating ? 'animate-spin' : ''}`} />
-                {updating ? '更新中…' : 'アプリを最新版にする'}
-              </button>
             </div>
           </div>
         </div>
