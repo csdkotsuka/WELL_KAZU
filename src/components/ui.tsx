@@ -63,7 +63,7 @@ export function PageHeader({
 }) {
   return (
     <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-[220px] flex-1 space-y-1">
         {backTo}
         <h1 className="break-words text-2xl font-black tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="text-sm font-bold text-slate-700">{subtitle}</p>}

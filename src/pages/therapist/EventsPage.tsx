@@ -197,7 +197,7 @@ export function EventsPage() {
     <div className="space-y-5">
       <PageHeader
         title="イベント・予定管理"
-        subtitle="集団体操とパーソナルトレーニングの予定・参加費・カレンダー管理"
+        subtitle="予定・参加費・カレンダー管理"
         action={
           <div className="flex flex-wrap gap-2">
             <Btn variant="secondary" onClick={() => openNew('personal')}>
