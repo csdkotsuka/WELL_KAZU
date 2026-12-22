@@ -304,20 +304,23 @@ export function EventCalendarView({
                       <div className="flex flex-col gap-0.5 overflow-hidden">
                         {dayEvents.slice(0, 3).map((ev) => {
                           const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
+                          const isPersonal = ev.type === 'personal';
                           return (
                             <span
                               key={ev.id}
                               className={`block truncate rounded-md px-1 py-0.5 text-[10px] font-extrabold leading-tight sm:text-[11px] ${
                                 isSelected
                                   ? 'bg-white/25 text-white'
-                                  : isMine
-                                    ? 'bg-emerald-100 text-emerald-950'
-                                    : ev.status === 'completed'
-                                      ? 'bg-slate-100 text-slate-700'
-                                      : 'bg-sky-100 text-sky-950'
+                                  : isPersonal
+                                    ? 'bg-violet-100 text-violet-950'
+                                    : isMine
+                                      ? 'bg-emerald-100 text-emerald-950'
+                                      : ev.status === 'completed'
+                                        ? 'bg-slate-100 text-slate-700'
+                                        : 'bg-sky-100 text-sky-950'
                               }`}
                             >
-                              {ev.title}
+                              {isPersonal ? `個別 ${ev.title}` : ev.title}
                             </span>
                           );
                         })}
@@ -392,20 +395,23 @@ export function EventCalendarView({
                           <div key={`${ymd}-${hour}`} className="flex flex-col gap-0.5">
                             {slotEvents.map((ev) => {
                               const isMine = ev.myStatus === 'reserved' || ev.myStatus === 'attended';
+                              const isPersonal = ev.type === 'personal';
                               return (
                                 <button
                                   key={ev.id}
                                   type="button"
                                   onClick={() => handleSelectDay(ymd, true)}
                                   className={`w-full truncate rounded-lg px-1.5 py-1 text-left text-[11px] font-extrabold leading-tight shadow-2xs ${
-                                    isMine
-                                      ? 'bg-emerald-100 text-emerald-950'
-                                      : ev.status === 'completed'
-                                        ? 'bg-slate-200 text-slate-700'
-                                        : 'bg-sky-100 text-sky-950'
+                                    isPersonal
+                                      ? 'bg-violet-100 text-violet-950'
+                                      : isMine
+                                        ? 'bg-emerald-100 text-emerald-950'
+                                        : ev.status === 'completed'
+                                          ? 'bg-slate-200 text-slate-700'
+                                          : 'bg-sky-100 text-sky-950'
                                   }`}
                                 >
-                                  {formatTimeJst(ev.startAt)} {ev.title}
+                                  {formatTimeJst(ev.startAt)} {isPersonal ? `[個別] ${ev.title}` : ev.title}
                                 </button>
                               );
                             })}
@@ -435,18 +441,34 @@ export function EventCalendarView({
                 <li
                   key={ev.id}
                   onClick={() => onSelectEvent?.(ev)}
-                  className={`space-y-2 rounded-2xl border border-slate-200 bg-white/95 p-4 ${
-                    onSelectEvent ? 'cursor-pointer hover:border-orange-600' : ''
-                  }`}
+                  className={`space-y-2 rounded-2xl border p-4 ${
+                    ev.type === 'personal' ? 'border-violet-300 bg-violet-50/40' : 'border-slate-200 bg-white/95'
+                  } ${onSelectEvent ? 'cursor-pointer hover:border-orange-600' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-extrabold text-sky-900">
-                      {formatTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
-                    </span>
-                    <span className="flex items-center gap-1 text-xs font-extrabold text-slate-700">
-                      <Users className="h-3.5 w-3.5" />
-                      {ev.reservedCount} / {ev.capacity} 名
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-black ${
+                          ev.type === 'personal' ? 'bg-violet-100 text-violet-950' : 'bg-sky-100 text-sky-950'
+                        }`}
+                      >
+                        {ev.type === 'personal' ? 'パーソナル（非公開）' : '集団体操'}
+                      </span>
+                      <span className="text-sm font-extrabold text-sky-900">
+                        {formatTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-950">
+                        {ev.fee > 0 ? `¥${ev.fee.toLocaleString('ja-JP')}` : '無料'}
+                      </span>
+                      {ev.type === 'group' && (
+                        <span className="flex items-center gap-1 text-slate-700">
+                          <Users className="h-3.5 w-3.5" />
+                          {ev.reservedCount} / {ev.capacity} 名
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-lg font-black text-slate-900">{ev.title}</p>
                   {ev.venue && (

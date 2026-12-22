@@ -1,17 +1,23 @@
-import { Sparkles } from 'lucide-react';
+import { Calendar, Download, Eye, MapPin, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { POSTURE_METRIC_LABEL } from '../../../shared/constants';
-import type { MemberPostureView, PostureReport } from '../../../shared/types';
-import { ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
+import { Link } from 'react-router-dom';
+import { formatYen, POSTURE_METRIC_LABEL } from '../../../shared/constants';
+import type { EventSummary, MemberPostureView, PostureReport, ReceiptData } from '../../../shared/types';
+import { EventStatusBadge } from '../../components/EventFormFields';
+import { Btn, ErrorBanner, GlassCard, LoadingCard } from '../../components/ui';
 import { PersonalIntakeForm } from '../../components/wellness/PersonalIntakeForm';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
-import { formatDateJst } from '../../lib/format';
+import { formatDateJst, formatDateTimeJst, formatTimeJst } from '../../lib/format';
+import { downloadReceiptPdf } from '../../lib/receiptPdf';
 
 export function MemberPosturePage() {
   const { me } = useAuth();
   const [postures, setPostures] = useState<MemberPostureView[]>([]);
   const [reports, setReports] = useState<PostureReport[]>([]);
+  const [personalSessions, setPersonalSessions] = useState<EventSummary[]>([]);
+  const [receiptMap, setReceiptMap] = useState<Map<string, ReceiptData>>(new Map());
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -23,14 +29,31 @@ export function MemberPosturePage() {
     Promise.all([
       api.get<MemberPostureView[]>('/me/postures').catch(() => [] as MemberPostureView[]),
       api.get<PostureReport[]>('/me/posture-reports').catch(() => [] as PostureReport[]),
+      api.get<EventSummary[]>('/events?type=personal').catch(() => [] as EventSummary[]),
+      api.get<ReceiptData[]>('/receipts').catch(() => [] as ReceiptData[]),
     ])
-      .then(([p, r]) => {
+      .then(([p, r, sessions, receipts]) => {
         setPostures(p);
         setReports(r);
+        setPersonalSessions(sessions);
+        setReceiptMap(new Map(receipts.map((rc) => [rc.eventId, rc])));
       })
       .catch((ex) => setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました'))
       .finally(() => setLoading(false));
   }, [me?.hasPersonal]);
+
+  async function onDownloadReceipt(eventId: string) {
+    setPdfBusyId(eventId);
+    setErr(null);
+    try {
+      const issued = await api.get<ReceiptData>(`/receipts/${encodeURIComponent(eventId)}`);
+      await downloadReceiptPdf(issued);
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '領収書PDFのダウンロードに失敗しました');
+    } finally {
+      setPdfBusyId(null);
+    }
+  }
 
   if (loading) return <LoadingCard />;
 
@@ -58,6 +81,66 @@ export function MemberPosturePage() {
       </h1>
 
       <ErrorBanner message={err} />
+
+      {/* パーソナルトレーニング予定・領収書 */}
+      {personalSessions.length > 0 && (
+        <GlassCard className="space-y-3">
+          <h2 className="flex items-center gap-2 text-xl font-black text-slate-900">
+            <Calendar className="h-6 w-6 text-violet-700" />
+            パーソナル予約・領収書
+          </h2>
+          <ul className="space-y-3">
+            {personalSessions.map((ev) => {
+              const rc = receiptMap.get(ev.id);
+              const feeDisplay = rc?.amount ?? ev.fee;
+              return (
+                <li key={ev.id} className="space-y-2 rounded-2xl border border-violet-200 bg-white/95 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-base font-black text-violet-950">
+                      {formatDateTimeJst(ev.startAt)} 〜 {formatTimeJst(ev.endAt)}
+                    </span>
+                    <EventStatusBadge status={ev.status} />
+                  </div>
+                  <p className="text-lg font-black text-slate-900">{ev.title}</p>
+                  <div className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-700">
+                    {feeDisplay > 0 && (
+                      <span className="rounded-full bg-amber-100 px-3 py-0.5 font-black text-amber-950">
+                        料金：{formatYen(feeDisplay)}
+                      </span>
+                    )}
+                    {ev.venue && (
+                      <span className="inline-flex items-center gap-1 text-sm">
+                        <MapPin className="h-4 w-4" />
+                        {ev.venue}
+                      </span>
+                    )}
+                  </div>
+                  {rc?.canDownload && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Btn
+                        senior
+                        disabled={pdfBusyId === ev.id}
+                        onClick={() => void onDownloadReceipt(ev.id)}
+                        className="flex-1"
+                      >
+                        <Download className="h-5 w-5" />
+                        {pdfBusyId === ev.id ? '作成中…' : '領収書PDFをダウンロード'}
+                      </Btn>
+                      <Link
+                        to={`/print/receipts/${ev.id}`}
+                        className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 text-base font-extrabold text-slate-900 hover:bg-slate-50"
+                      >
+                        <Eye className="h-5 w-5" />
+                        見る
+                      </Link>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </GlassCard>
+      )}
 
       {/* パーソナル初回問診票 */}
       <PersonalIntakeForm />

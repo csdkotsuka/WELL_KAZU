@@ -182,6 +182,7 @@ prescriptionRoutes.get('/me/today', requireMember, async (c) => {
       start_at: string;
       end_at: string;
       capacity: number;
+      fee?: number | null;
       status: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
       reserved_count: number;
       attended_count: number;
@@ -199,6 +200,7 @@ prescriptionRoutes.get('/me/today', requireMember, async (c) => {
         startAt: nextEv.start_at,
         endAt: nextEv.end_at,
         capacity: nextEv.capacity,
+        fee: typeof nextEv.fee === 'number' && Number.isFinite(nextEv.fee) ? nextEv.fee : 0,
         status: nextEv.status,
         reservedCount: nextEv.reserved_count,
         attendedCount: nextEv.attended_count,

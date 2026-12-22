@@ -1,10 +1,13 @@
-import { CheckCircle2, ClipboardList, LogOut, Mail, User } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Download, Eye, LogOut, Mail, Receipt, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AuthProvidersStatus, FontScale, Me, MemberSelfKarte } from '../../../shared/types';
+import { Link } from 'react-router-dom';
+import { formatYen } from '../../../shared/constants';
+import type { AuthProvidersStatus, FontScale, Me, MemberSelfKarte, ReceiptData } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
-import { memberDisplayName } from '../../lib/format';
+import { formatDateJst, formatTimeJst, memberDisplayName } from '../../lib/format';
+import { downloadReceiptPdf } from '../../lib/receiptPdf';
 
 const PAIN_AREA_OPTIONS = ['首', '肩', '背中', '腰', '股関節', '膝', '足首・足裏', '特になし'] as const;
 const HISTORY_OPTIONS = ['高血圧', '糖尿病', '骨粗鬆症', '心疾患', '腰痛・ヘルニア', '変形性膝関節症', 'めまい', '特になし'] as const;
@@ -18,6 +21,8 @@ export function MemberSettingsPage() {
   const [notifyEmail, setNotifyEmail] = useState(me?.notifyEmail ?? true);
   const [notifyLine, setNotifyLine] = useState(me?.notifyLine ?? true);
   const [providers, setProviders] = useState<AuthProvidersStatus | null>(null);
+  const [receipts, setReceipts] = useState<ReceiptData[]>([]);
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -41,6 +46,10 @@ export function MemberSettingsPage() {
       .get<AuthProvidersStatus>('/auth/providers')
       .then(setProviders)
       .catch(() => {});
+    api
+      .get<ReceiptData[]>('/receipts')
+      .then(setReceipts)
+      .catch(() => {});
     void api
       .get<MemberSelfKarte>('/me/karte')
       .then((k) => {
@@ -59,6 +68,21 @@ export function MemberSettingsPage() {
         // 初回未登録時は空フォームのまま表示
       });
   }, [refresh]);
+
+  async function onDownloadReceipt(eventId: string) {
+    setPdfBusyId(eventId);
+    setErr(null);
+    try {
+      const issued = await api.get<ReceiptData>(`/receipts/${encodeURIComponent(eventId)}`);
+      await downloadReceiptPdf(issued);
+      const latest = await api.get<ReceiptData[]>('/receipts').catch(() => receipts);
+      setReceipts(latest);
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '領収書PDFの作成に失敗しました');
+    } finally {
+      setPdfBusyId(null);
+    }
+  }
 
   useEffect(() => {
     if (me) {
@@ -181,6 +205,77 @@ export function MemberSettingsPage() {
             </div>
           )}
         </div>
+      </GlassCard>
+
+      {/* 領収書の発行・ダウンロード */}
+      <GlassCard className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 text-xl font-black text-slate-900">
+            <Receipt className="h-6 w-6 text-orange-700" />
+            領収書（A4 PDFダウンロード）
+          </h2>
+          <p className="text-base font-bold text-slate-700">
+            ご参加いただいた体操教室・パーソナルトレーニングの領収書をPDFで保存できます。
+          </p>
+        </div>
+
+        {receipts.length === 0 ? (
+          <p className="rounded-2xl bg-white/80 p-4 text-base font-bold text-slate-700">
+            現在ダウンロード可能な領収書はまだありません。
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {receipts.map((r) => (
+              <li
+                key={r.eventId}
+                className="space-y-2.5 rounded-2xl border border-slate-200 bg-white/95 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`rounded-full px-3 py-0.5 text-sm font-black ${
+                      r.eventType === 'personal' ? 'bg-violet-100 text-violet-950' : 'bg-sky-100 text-sky-950'
+                    }`}
+                  >
+                    {r.eventType === 'personal' ? 'パーソナル' : '体操教室'}
+                  </span>
+                  <span className="text-xl font-black text-slate-900">{formatYen(r.amount)}</span>
+                </div>
+
+                <div>
+                  <p className="text-lg font-black text-slate-900">{r.eventTitle}</p>
+                  <p className="text-sm font-bold text-slate-700">
+                    {formatDateJst(r.eventStartAt)} {formatTimeJst(r.eventStartAt)}〜{formatTimeJst(r.eventEndAt)}
+                  </p>
+                </div>
+
+                {r.canDownload ? (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Btn
+                      senior
+                      disabled={pdfBusyId === r.eventId}
+                      onClick={() => void onDownloadReceipt(r.eventId)}
+                      className="flex-1"
+                    >
+                      <Download className="h-5 w-5" />
+                      {pdfBusyId === r.eventId ? '作成中…' : 'PDFをダウンロード'}
+                    </Btn>
+                    <Link
+                      to={`/print/receipts/${r.eventId}`}
+                      className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 text-base font-extrabold text-slate-900 hover:bg-slate-50"
+                    >
+                      <Eye className="h-5 w-5 text-slate-700" />
+                      見る
+                    </Link>
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700">
+                    ※当日の出席確認後に領収書PDFをダウンロードできます。
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </GlassCard>
 
       {/* 基本設定フォーム */}

@@ -116,6 +116,7 @@ export interface EventSummary {
   startAt: string;
   endAt: string;
   capacity: number;
+  fee: number;
   status: EventStatus;
   reservedCount: number;
   attendedCount: number;
@@ -128,6 +129,35 @@ export interface EventSummary {
 export interface EventDetail extends EventSummary {
   checkinToken: string | null;
   reviewPrescription: PrescriptionDetail | null;
+}
+
+export interface AppSettings {
+  personalHourlyRate: number;
+  issuerPostalCode: string;
+  issuerAddress: string;
+  issuerName: string;
+}
+
+export interface ReceiptData {
+  receiptNumber: string | null;
+  eventId: string;
+  eventType: EventType;
+  eventTitle: string;
+  eventStartAt: string;
+  eventEndAt: string;
+  durationMinutes: number;
+  venue: string | null;
+  memberId: string;
+  recipientName: string;
+  amount: number;
+  hourlyRate: number | null;
+  description: string;
+  issuedAt: string;
+  issuerPostalCode: string;
+  issuerAddress: string;
+  issuerName: string;
+  participantStatus: ParticipantStatus;
+  canDownload: boolean;
 }
 
 export interface Participant {

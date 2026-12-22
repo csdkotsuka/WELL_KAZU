@@ -103,7 +103,20 @@ export const eventInputSchema = z.object({
   startAt: z.string().min(1),
   endAt: z.string().min(1),
   capacity: z.number().int().min(1).max(500),
+  fee: z.number().int().min(0).max(1_000_000).optional(),
+  memberId: z.string().min(1).optional(),
   status: z.enum(['scheduled', 'ongoing', 'completed', 'cancelled']).optional(),
+});
+
+export const appSettingsUpdateSchema = z.object({
+  personalHourlyRate: z.number().int().min(0).max(500_000),
+  issuerPostalCode: z.string().trim().min(1).max(20).optional(),
+  issuerAddress: z.string().trim().min(1).max(200).optional(),
+  issuerName: z.string().trim().min(1).max(80).optional(),
+});
+
+export const issueReceiptSchema = z.object({
+  memberId: z.string().min(1),
 });
 
 export const participantUpdateSchema = z.object({

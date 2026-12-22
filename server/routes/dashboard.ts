@@ -17,6 +17,7 @@ interface EventRow {
   start_at: string;
   end_at: string;
   capacity: number;
+  fee?: number | null;
   status: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
   reserved_count: number;
   attended_count: number;
@@ -33,6 +34,7 @@ const mapEv = (r: EventRow): EventSummary => ({
   startAt: r.start_at,
   endAt: r.end_at,
   capacity: r.capacity,
+  fee: typeof r.fee === 'number' && Number.isFinite(r.fee) ? r.fee : 0,
   status: computeEventStatus(r.status, r.start_at, r.end_at),
   reservedCount: r.reserved_count,
   attendedCount: r.attended_count,

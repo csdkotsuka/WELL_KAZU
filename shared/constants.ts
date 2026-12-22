@@ -276,3 +276,32 @@ export const PSPO_MACHINES: readonly MachineDefinition[] = [
   { id: 'lower_back', name: 'ローワーバック（背筋）', category: '体幹', targetMuscle: '脊柱起立筋・腰背部', imageUrl: '/machines/lower_back.jpg' },
   { id: 'smith_machine', name: 'スミスマシン', category: '下半身', targetMuscle: '大腿四頭筋・殿筋・体幹', imageUrl: '/machines/smith_machine.jpg' },
 ];
+
+// ---------- 料金・領収書デフォルト設定 ----------
+export const DEFAULT_APP_SETTINGS = {
+  personalHourlyRate: 6000,
+  issuerPostalCode: '790-0931',
+  issuerAddress: '愛媛県松山市西石井1-9-27 グランジュール505号',
+  issuerName: '大塚和宏',
+} as const;
+
+/** 開始〜終了ISO日時（またはHH:MM差分）から所要分数を算出 */
+export function computeDurationMinutes(startAt: string, endAt: string): number {
+  const s = new Date(startAt).getTime();
+  const e = new Date(endAt).getTime();
+  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return 0;
+  return Math.round((e - s) / 60_000);
+}
+
+/** パーソナル時間単価（円/時間）× 所要時間から料金（円・整数）を算出 */
+export function calculatePersonalFee(startAt: string, endAt: string, hourlyRate: number): number {
+  const mins = computeDurationMinutes(startAt, endAt);
+  if (mins <= 0 || hourlyRate <= 0) return 0;
+  return Math.round((mins / 60) * hourlyRate);
+}
+
+/** 金額（円）のカンマ区切り表示 */
+export function formatYen(amount: number): string {
+  return `¥${Math.max(0, Math.round(amount)).toLocaleString('ja-JP')}`;
+}
+

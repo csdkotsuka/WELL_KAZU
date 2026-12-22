@@ -1,26 +1,43 @@
-import { Calendar, CalendarDays, CheckCircle2, Eye, EyeOff, List, MapPin, Navigation, Users } from 'lucide-react';
+import {
+  Calendar,
+  CalendarDays,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  List,
+  Lock,
+  MapPin,
+  Navigation,
+  Receipt,
+  Users,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
-import type { EventSummary } from '../../../shared/types';
+import { Link } from 'react-router-dom';
+import { formatYen, PARTICIPANT_STATUS_LABEL } from '../../../shared/constants';
+import type { EventSummary, ReceiptData } from '../../../shared/types';
 import { EventCalendarView } from '../../components/EventCalendarView';
 import { EventStatusBadge, FlyerModal } from '../../components/EventFormFields';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { formatDateTimeJst, formatTimeJst } from '../../lib/format';
+import { downloadReceiptPdf } from '../../lib/receiptPdf';
 
 function googleMapsDirUrl(venue: string | null, venueAddress: string | null): string | null {
-  const dest = (venueAddress?.trim() || venue?.trim() || '');
+  const dest = venueAddress?.trim() || venue?.trim() || '';
   if (!dest) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
 }
 
 export function MemberEventsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [receiptMap, setReceiptMap] = useState<Map<string, ReceiptData>>(new Map());
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [hidePast, setHidePast] = useState(true);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const [flyerModal, setFlyerModal] = useState<{ title: string; url: string } | null>(null);
   const [detailEvent, setDetailEvent] = useState<EventSummary | null>(null);
   const [confirmEvent, setConfirmEvent] = useState<EventSummary | null>(null);
@@ -29,8 +46,12 @@ export function MemberEventsPage() {
 
   const load = useCallback(async () => {
     try {
-      const list = await api.get<EventSummary[]>('/events');
+      const [list, receipts] = await Promise.all([
+        api.get<EventSummary[]>('/events'),
+        api.get<ReceiptData[]>('/receipts').catch(() => [] as ReceiptData[]),
+      ]);
       setEvents(list);
+      setReceiptMap(new Map(receipts.map((r) => [r.eventId, r])));
       setDetailEvent((prev) => (prev ? list.find((e) => e.id === prev.id) ?? null : null));
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
@@ -53,6 +74,21 @@ export function MemberEventsPage() {
   useEffect(() => {
     void load().then(() => syncWithGoogle());
   }, [load, syncWithGoogle]);
+
+  async function onDownloadReceipt(eventId: string) {
+    setPdfBusyId(eventId);
+    setErr(null);
+    try {
+      const issued = await api.get<ReceiptData>(`/receipts/${encodeURIComponent(eventId)}`);
+      await downloadReceiptPdf(issued);
+      setDoneMsg('領収書（A4縦PDF）をダウンロードしました。');
+      await load();
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '領収書PDFのダウンロードに失敗しました');
+    } finally {
+      setPdfBusyId(null);
+    }
+  }
 
   async function reserve(eventId: string) {
     setBusyId(eventId);
@@ -96,14 +132,16 @@ export function MemberEventsPage() {
     const isReserved = ev.myStatus === 'reserved' || ev.myStatus === 'waitlisted';
     const isAttended = ev.myStatus === 'attended';
     const isPast = ev.status === 'completed' || new Date(ev.endAt).getTime() < nowMs;
-    return { isReserved, isAttended, isPast };
+    const receipt = receiptMap.get(ev.id) ?? null;
+    const canDownloadReceipt = Boolean(receipt?.canDownload);
+    return { isReserved, isAttended, isPast, receipt, canDownloadReceipt };
   }
 
   const pastCount = events.filter((ev) => getEventState(ev).isPast).length;
   const visibleListEvents = hidePast ? events.filter((ev) => !getEventState(ev).isPast) : events;
 
   function renderCardAction(ev: EventSummary) {
-    const { isAttended } = getEventState(ev);
+    const { isAttended, canDownloadReceipt } = getEventState(ev);
     const mapUrl = googleMapsDirUrl(ev.venue, ev.venueAddress);
     return (
       <div className="space-y-2">
@@ -111,6 +149,26 @@ export function MemberEventsPage() {
           <div className="flex items-center gap-2 rounded-2xl bg-emerald-100 px-4 py-2.5 text-base font-black text-emerald-950">
             <CheckCircle2 className="h-5 w-5" />
             出席済み
+          </div>
+        )}
+        {canDownloadReceipt && (
+          <div className="flex flex-wrap gap-2">
+            <Btn
+              senior
+              disabled={pdfBusyId === ev.id}
+              onClick={() => void onDownloadReceipt(ev.id)}
+              className="flex-1"
+            >
+              <Download className="h-5 w-5" />
+              {pdfBusyId === ev.id ? '作成中…' : '領収書PDFをダウンロード'}
+            </Btn>
+            <Link
+              to={`/print/receipts/${ev.id}`}
+              className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 text-base font-extrabold text-slate-900 hover:bg-slate-50"
+            >
+              <Receipt className="h-5 w-5 text-orange-700" />
+              見る
+            </Link>
           </div>
         )}
         <div className="flex flex-wrap gap-2">
@@ -208,58 +266,78 @@ export function MemberEventsPage() {
               )}
             </GlassCard>
           ) : (
-            visibleListEvents.map((ev) => (
-              <GlassCard key={ev.id} className="space-y-3">
-                {ev.hasFlyer && (
-                  <button
-                    type="button"
-                    onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
-                    className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
-                  >
-                    <img
-                      src={`/api/events/${ev.id}/flyer`}
-                      alt={`${ev.title} フライヤー`}
-                      className="max-h-60 w-full object-contain"
-                    />
-                  </button>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-sm font-extrabold text-sky-900">
-                    <Calendar className="h-4 w-4" />
-                    {formatDateTimeJst(ev.startAt)}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <EventStatusBadge status={ev.status} />
-                    {ev.myStatus && ev.myStatus !== 'cancelled' && (
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
-                        {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
+            visibleListEvents.map((ev) => {
+              const isPersonal = ev.type === 'personal';
+              return (
+                <GlassCard key={ev.id} className="space-y-3">
+                  {ev.hasFlyer && (
+                    <button
+                      type="button"
+                      onClick={() => setFlyerModal({ title: ev.title, url: `/api/events/${ev.id}/flyer` })}
+                      className="block w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"
+                    >
+                      <img
+                        src={`/api/events/${ev.id}/flyer`}
+                        alt={`${ev.title} フライヤー`}
+                        className="max-h-60 w-full object-contain"
+                      />
+                    </button>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isPersonal && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-3 py-1 text-sm font-black text-violet-950">
+                          <Lock className="h-3.5 w-3.5" />
+                          パーソナル（ご本人専用）
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-sm font-extrabold text-sky-900">
+                        <Calendar className="h-4 w-4" />
+                        {formatDateTimeJst(ev.startAt)}
                       </span>
-                    )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <EventStatusBadge status={ev.status} />
+                      {ev.myStatus && ev.myStatus !== 'cancelled' && (
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-950">
+                          {PARTICIPANT_STATUS_LABEL[ev.myStatus]}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
-                {(ev.venue || ev.venueAddress) && (
-                  <div className="space-y-0.5">
-                    {ev.venue && (
-                      <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
-                        <MapPin className="h-4 w-4 shrink-0" />
-                        {ev.venue}
-                      </p>
-                    )}
-                    {ev.venueAddress && (
-                      <p className="pl-5.5 text-xs font-bold text-slate-600">{ev.venueAddress}</p>
-                    )}
+                  <h2 className="text-xl font-black text-slate-900">{ev.title}</h2>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-amber-100 px-3.5 py-1 text-base font-black text-amber-950">
+                      {isPersonal ? '料金' : '参加費'}：{ev.fee > 0 ? formatYen(ev.fee) : '無料'}
+                    </span>
                   </div>
-                )}
-                <p className="flex items-center gap-1.5 text-sm font-extrabold text-slate-800">
-                  <Users className="h-4 w-4" />
-                  現在の参加予定 {ev.reservedCount} / {ev.capacity} 名
-                </p>
 
-                {renderCardAction(ev)}
-              </GlassCard>
-            ))
+                  {(ev.venue || ev.venueAddress) && (
+                    <div className="space-y-0.5">
+                      {ev.venue && (
+                        <p className="flex items-center gap-1.5 text-base font-bold text-slate-700">
+                          <MapPin className="h-4 w-4 shrink-0" />
+                          {ev.venue}
+                        </p>
+                      )}
+                      {ev.venueAddress && (
+                        <p className="pl-5.5 text-sm font-bold text-slate-600">{ev.venueAddress}</p>
+                      )}
+                    </div>
+                  )}
+                  {!isPersonal && (
+                    <p className="flex items-center gap-1.5 text-base font-extrabold text-slate-800">
+                      <Users className="h-4 w-4" />
+                      現在の参加予定 {ev.reservedCount} / {ev.capacity} 名
+                    </p>
+                  )}
+
+                  {renderCardAction(ev)}
+                </GlassCard>
+              );
+            })
           )}
         </div>
       )}
@@ -267,7 +345,8 @@ export function MemberEventsPage() {
       {/* イベント詳細モーダル */}
       <Modal open={Boolean(detailEvent)} title={detailEvent?.title ?? ''} onClose={() => setDetailEvent(null)}>
         {detailEvent && (() => {
-          const { isReserved, isAttended, isPast } = getEventState(detailEvent);
+          const { isReserved, isAttended, isPast, canDownloadReceipt } = getEventState(detailEvent);
+          const isPersonal = detailEvent.type === 'personal';
           const mapUrl = googleMapsDirUrl(detailEvent.venue, detailEvent.venueAddress);
           return (
             <div className="mt-4 space-y-4 text-left">
@@ -287,6 +366,12 @@ export function MemberEventsPage() {
 
               <div className="space-y-2 rounded-2xl bg-slate-50 p-4">
                 <div className="flex flex-wrap items-center gap-2">
+                  {isPersonal && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-3 py-0.5 text-sm font-black text-violet-950">
+                      <Lock className="h-3.5 w-3.5" />
+                      パーソナル（ご本人専用）
+                    </span>
+                  )}
                   <EventStatusBadge status={detailEvent.status} />
                   {detailEvent.myStatus && detailEvent.myStatus !== 'cancelled' && (
                     <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-sm font-black text-emerald-950">
@@ -299,6 +384,9 @@ export function MemberEventsPage() {
                   <span>
                     {formatDateTimeJst(detailEvent.startAt)} 〜 {formatTimeJst(detailEvent.endAt)}
                   </span>
+                </p>
+                <p className="inline-block rounded-xl bg-amber-100 px-3 py-1 text-base font-black text-amber-950">
+                  {isPersonal ? '料金' : '参加費'}：{detailEvent.fee > 0 ? formatYen(detailEvent.fee) : '無料'}
                 </p>
                 {(detailEvent.venue || detailEvent.venueAddress) && (
                   <div className="space-y-1">
@@ -326,12 +414,14 @@ export function MemberEventsPage() {
                     )}
                   </div>
                 )}
-                <p className="flex items-center gap-2 text-base font-bold text-slate-800">
-                  <Users className="h-5 w-5 shrink-0 text-slate-600" />
-                  <span>
-                    参加予定 {detailEvent.reservedCount} / {detailEvent.capacity} 名
-                  </span>
-                </p>
+                {!isPersonal && (
+                  <p className="flex items-center gap-2 text-base font-bold text-slate-800">
+                    <Users className="h-5 w-5 shrink-0 text-slate-600" />
+                    <span>
+                      参加予定 {detailEvent.reservedCount} / {detailEvent.capacity} 名
+                    </span>
+                  </p>
+                )}
               </div>
 
               {detailEvent.description && (
@@ -340,7 +430,31 @@ export function MemberEventsPage() {
                 </p>
               )}
 
-              {isAttended ? (
+              {canDownloadReceipt && (
+                <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50/70 p-3">
+                  <Btn
+                    senior
+                    disabled={pdfBusyId === detailEvent.id}
+                    onClick={() => void onDownloadReceipt(detailEvent.id)}
+                    className="w-full"
+                  >
+                    <Download className="h-5 w-5" />
+                    {pdfBusyId === detailEvent.id ? 'PDFを作成中…' : '領収書PDFをダウンロード'}
+                  </Btn>
+                  <Link to={`/print/receipts/${detailEvent.id}`} className="block">
+                    <Btn variant="secondary" senior className="w-full">
+                      <Receipt className="h-5 w-5" />
+                      領収書プレビュー・印刷画面へ
+                    </Btn>
+                  </Link>
+                </div>
+              )}
+
+              {isPersonal ? (
+                <p className="rounded-2xl bg-violet-50 px-4 py-3 text-center text-sm font-bold text-violet-950">
+                  パーソナルトレーニングの日時変更は先生へご連絡ください。
+                </p>
+              ) : isAttended ? (
                 <div className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-100 px-4 py-3 text-base font-black text-emerald-950">
                   <CheckCircle2 className="h-5 w-5" />
                   出席済みです
@@ -384,11 +498,11 @@ export function MemberEventsPage() {
               <p className="text-base font-bold text-slate-800">
                 日時：{formatDateTimeJst(confirmEvent.startAt)} 〜 {formatTimeJst(confirmEvent.endAt)}
               </p>
+              <p className="text-base font-black text-amber-950">
+                参加費：{confirmEvent.fee > 0 ? formatYen(confirmEvent.fee) : '無料'}
+              </p>
               {confirmEvent.venue && <p className="text-base font-bold text-slate-800">会場：{confirmEvent.venue}</p>}
             </div>
-            <p className="text-sm font-bold text-slate-600">
-              ※ 今後、ご予約内容のメール／LINE 通知にも対応予定です。マイページでメールアドレスをご登録いただけます。
-            </p>
             <div className="grid grid-cols-2 gap-2">
               <Btn variant="secondary" senior onClick={() => setConfirmEvent(null)}>
                 戻る

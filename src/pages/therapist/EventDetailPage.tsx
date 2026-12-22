@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Pencil,
   QrCode,
+  Receipt,
   Send,
   ShieldAlert,
   UserCheck,
@@ -13,7 +14,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { computeEventStatus, findRiskTag, PARTICIPANT_STATUS_LABEL, roundTo10Min } from '../../../shared/constants';
+import { computeEventStatus, findRiskTag, formatYen, PARTICIPANT_STATUS_LABEL, roundTo10Min } from '../../../shared/constants';
 import type {
   BroadcastPreviewItem,
   CheckSheetCatalogItem,
@@ -76,6 +77,7 @@ export function EventDetailPage() {
   const [editVenue, setEditVenue] = useState('');
   const [editVenueAddress, setEditVenueAddress] = useState('');
   const [editCapacity, setEditCapacity] = useState(20);
+  const [editFee, setEditFee] = useState('0');
   const [editCancelled, setEditCancelled] = useState(false);
   const [editDesc, setEditDesc] = useState('');
   const [editSaved, setEditSaved] = useState(false);
@@ -122,6 +124,7 @@ export function EventDetailPage() {
       setEditVenue(detail.venue ?? '');
       setEditVenueAddress(detail.venueAddress ?? '');
       setEditCapacity(detail.capacity);
+      setEditFee(String(detail.fee ?? 0));
       setEditCancelled(detail.status === 'cancelled');
       setEditDesc(detail.description ?? '');
 
@@ -156,6 +159,7 @@ export function EventDetailPage() {
         startAt,
         endAt,
         capacity: Number(editCapacity) || 20,
+        fee: Math.max(0, Math.round(Number(editFee) || 0)),
         status,
       });
       setEditSaved(true);
@@ -290,7 +294,7 @@ export function EventDetailPage() {
     <div className="space-y-5">
       <PageHeader
         title={ev.title}
-        subtitle={`${formatDateTimeJst(ev.startAt)} / ${ev.venue ?? '会場未定'} ・ 出席 ${ev.attendedCount} / 定員 ${ev.capacity}`}
+        subtitle={`${formatDateTimeJst(ev.startAt)} / ${ev.venue ?? '会場未定'} ・ ${ev.type === 'personal' ? '料金' : '参加費'} ${ev.fee > 0 ? formatYen(ev.fee) : '無料'} ・ 出席 ${ev.attendedCount} / 定員 ${ev.capacity}`}
         backTo={
           <Link
             to={ev.type === 'personal' ? '/t/personal' : '/t/events'}
@@ -310,7 +314,7 @@ export function EventDetailPage() {
 
       <ErrorBanner message={err} />
 
-      {/* タブ切り替え（パーソナルでは理学的検査・マシン負荷を表示し、リスク別グループ・イベント情報編集は非表示） */}
+      {/* タブ切り替え（パーソナルでは理学的検査・マシン負荷・予定/料金編集を表示） */}
       <div className="flex flex-wrap gap-2">
         {(ev.type === 'personal'
           ? ([
@@ -319,6 +323,7 @@ export function EventDetailPage() {
               ['machines', 'マシン負荷'],
               ['progress', 'チェックリスト進捗'],
               ['broadcast', '復習メニュー'],
+              ['edit', '予定・料金編集'],
             ] as const)
           : ([
               ['participants', `参加者 (${participants.length})`],
@@ -445,7 +450,16 @@ export function EventDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  {ev.fee > 0 && p.status !== 'cancelled' && (
+                    <Link
+                      to={`/print/receipts/${ev.id}?memberId=${p.memberId}`}
+                      className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-50"
+                    >
+                      <Receipt className="h-4 w-4 text-orange-700" />
+                      領収書
+                    </Link>
+                  )}
                   {p.status !== 'attended' ? (
                     <Btn onClick={() => void toggleStatus(p.memberId, 'attended')}>
                       <UserCheck className="h-4 w-4" />
@@ -720,19 +734,37 @@ export function EventDetailPage() {
               onAddressChange={setEditVenueAddress}
             />
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {ev.type === 'group' && (
+                <div className="min-w-0">
+                  <label htmlFor="ed-ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
+                    定員
+                  </label>
+                  <input
+                    id="ed-ev-cap"
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={editCapacity}
+                    onChange={(e) => setEditCapacity(Number(e.target.value))}
+                    className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
+                  />
+                </div>
+              )}
               <div className="min-w-0">
-                <label htmlFor="ed-ev-cap" className="mb-1 block text-xs font-extrabold text-slate-800">
-                  定員
+                <label htmlFor="ed-ev-fee" className="mb-1 block text-xs font-extrabold text-slate-800">
+                  {ev.type === 'personal' ? '料金（円）' : '参加費（円・0円は無料）'}
                 </label>
                 <input
-                  id="ed-ev-cap"
+                  id="ed-ev-fee"
                   type="number"
-                  min={1}
-                  max={500}
-                  value={editCapacity}
-                  onChange={(e) => setEditCapacity(Number(e.target.value))}
-                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                  inputMode="numeric"
+                  min={0}
+                  max={1000000}
+                  step={100}
+                  value={editFee}
+                  onChange={(e) => setEditFee(e.target.value)}
+                  className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900"
                 />
               </div>
               <div className="flex items-end">

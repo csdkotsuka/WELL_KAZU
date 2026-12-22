@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
-import { computeEventStatus, RISK_TAG_CODES, RISK_TAGS, type RiskTagCode } from '../../shared/constants';
+import { calculatePersonalFee, computeEventStatus, RISK_TAG_CODES, RISK_TAGS, type RiskTagCode } from '../../shared/constants';
 import { addParticipantSchema, eventInputSchema, participantUpdateSchema, reviewMenuSchema } from '../../shared/schemas';
 import type { BroadcastPreviewItem, EventDetail, EventSummary, Participant, ParticipantStatus, RiskGroup } from '../../shared/types';
 import { requireAuth, requireMember, requireTherapist } from '../lib/auth';
@@ -14,6 +14,7 @@ import {
   upsertGoogleCalendarEvent,
 } from '../services/gcal';
 import { sendEventReservationNotice } from '../services/notify';
+import { loadAppSettings } from './receipts';
 
 export const eventRoutes = new Hono<AppEnv>();
 
@@ -34,6 +35,7 @@ interface EventRow {
   start_at: string;
   end_at: string;
   capacity: number;
+  fee?: number | null;
   status: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
   checkin_token: string;
   review_prescription_id: string | null;
@@ -56,6 +58,7 @@ function mapEventSummary(r: EventRow): EventSummary {
     startAt: r.start_at,
     endAt: r.end_at,
     capacity: r.capacity,
+    fee: typeof r.fee === 'number' && Number.isFinite(r.fee) ? r.fee : 0,
     status: computeEventStatus(r.status, r.start_at, r.end_at),
     reservedCount: r.reserved_count,
     attendedCount: r.attended_count,
@@ -73,7 +76,11 @@ eventRoutes.get('/events', requireAuth, async (c) => {
   const binds: unknown[] = [user.id];
 
   if (user.role === 'member') {
-    where.push("e.status != 'cancelled' AND e.type = 'group'");
+    // 一般顧客には集団体操と「自分が対象者のパーソナル」のみ表示する
+    where.push(
+      "e.status != 'cancelled' AND (e.type = 'group' OR (e.type = 'personal' AND EXISTS (SELECT 1 FROM event_participants ep2 WHERE ep2.event_id = e.id AND ep2.member_id = ? AND ep2.status != 'cancelled')))",
+    );
+    binds.push(user.id);
   }
   if (typeFilter === 'group' || typeFilter === 'personal') {
     where.push('e.type = ?');
@@ -118,6 +125,12 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
   const now = nowIso();
   const computedStatus = computeEventStatus(body.status ?? 'scheduled', body.startAt, body.endAt);
 
+  let fee = body.fee ?? 0;
+  if (body.type === 'personal' && body.fee === undefined) {
+    const settings = await loadAppSettings(c.env.DB);
+    fee = calculatePersonalFee(body.startAt, body.endAt, settings.personalHourlyRate);
+  }
+
   let googleEventId: string | null = null;
   if (body.type === 'group') {
     try {
@@ -134,30 +147,67 @@ eventRoutes.post('/events', requireTherapist, async (c) => {
     }
   }
 
-  await c.env.DB.prepare(
-    `INSERT INTO events (id, therapist_id, type, title, description, venue, venue_address, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      user.id,
-      body.type,
-      body.title,
-      body.description ?? null,
-      body.venue ?? null,
-      body.venueAddress ?? null,
-      body.startAt,
-      body.endAt,
-      body.capacity,
-      computedStatus,
-      token,
-      googleEventId,
-      now,
-      now,
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO events (id, therapist_id, type, title, description, venue, venue_address, start_at, end_at, capacity, fee, status, checkin_token, google_event_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run();
+      .bind(
+        id,
+        user.id,
+        body.type,
+        body.title,
+        body.description ?? null,
+        body.venue ?? null,
+        body.venueAddress ?? null,
+        body.startAt,
+        body.endAt,
+        body.type === 'personal' ? 1 : body.capacity,
+        fee,
+        computedStatus,
+        token,
+        googleEventId,
+        now,
+        now,
+      )
+      .run();
+  } catch {
+    // 0014 未適用時のフォールバック
+    await c.env.DB.prepare(
+      `INSERT INTO events (id, therapist_id, type, title, description, venue, venue_address, start_at, end_at, capacity, status, checkin_token, google_event_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        user.id,
+        body.type,
+        body.title,
+        body.description ?? null,
+        body.venue ?? null,
+        body.venueAddress ?? null,
+        body.startAt,
+        body.endAt,
+        body.type === 'personal' ? 1 : body.capacity,
+        computedStatus,
+        token,
+        googleEventId,
+        now,
+        now,
+      )
+      .run();
+  }
 
-  return c.json({ data: { id, googleEventId } }, 201);
+  if (body.type === 'personal' && body.memberId) {
+    await c.env.DB.prepare(
+      `INSERT INTO event_participants (event_id, member_id, status, reserved_at)
+       VALUES (?, ?, 'reserved', ?)
+       ON CONFLICT(event_id, member_id) DO UPDATE SET status = 'reserved', reserved_at = excluded.reserved_at`,
+    )
+      .bind(id, body.memberId, now)
+      .run();
+  }
+
+  return c.json({ data: { id, googleEventId, fee } }, 201);
 });
 
 eventRoutes.post('/events/sync-calendar', requireAuth, async (c) => {
@@ -236,6 +286,9 @@ eventRoutes.get('/events/:id', requireAuth, async (c) => {
     .first<EventRow>();
 
   if (!row) fail(404, 'not_found', 'イベントが見つかりません');
+  if (user.role === 'member' && row.type === 'personal' && (!row.my_status || row.my_status === 'cancelled')) {
+    fail(403, 'forbidden', 'この予定は閲覧できません');
+  }
 
   const reviewPrescription = row.review_prescription_id
     ? await loadPrescriptionDetail(c.env.DB, row.review_prescription_id)
@@ -263,6 +316,7 @@ eventRoutes.patch('/events/:id', requireTherapist, async (c) => {
     ['startAt', 'start_at'],
     ['endAt', 'end_at'],
     ['capacity', 'capacity'],
+    ['fee', 'fee'],
     ['status', 'status'],
   ];
   for (const [k, col] of map) {
@@ -490,12 +544,13 @@ eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
   const user = c.get('user');
   const eventId = c.req.param('id');
   const ev = await c.env.DB.prepare(
-    `SELECT title, start_at, venue, capacity, status, end_at,
+    `SELECT type, title, start_at, venue, capacity, status, end_at,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = events.id AND ep.status IN ('reserved','attended')) as cnt
      FROM events WHERE id = ?`,
   )
     .bind(eventId)
     .first<{
+      type: 'group' | 'personal';
       title: string;
       start_at: string;
       venue: string | null;
@@ -505,6 +560,9 @@ eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
       cnt: number;
     }>();
   if (!ev || ev.status === 'cancelled') fail(404, 'not_found', 'イベントが見つかりません');
+  if (ev.type !== 'group') {
+    fail(403, 'forbidden', 'パーソナルトレーニングは管理者から登録されます');
+  }
   if (ev.status === 'completed' || ev.end_at < nowIso()) {
     fail(400, 'event_ended', '終了したイベントは予約できません');
   }

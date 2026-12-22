@@ -15,6 +15,7 @@ import { MemberHomePage } from './pages/member/MemberHomePage';
 import { MemberPosturePage } from './pages/member/MemberPosturePage';
 import { MemberSettingsPage } from './pages/member/MemberSettingsPage';
 import { PrintPrescriptionPage } from './pages/print/PrintPrescriptionPage';
+import { PrintReceiptPage } from './pages/print/PrintReceiptPage';
 import { DashboardPage } from './pages/therapist/DashboardPage';
 import { EventDetailPage } from './pages/therapist/EventDetailPage';
 import { EventsPage } from './pages/therapist/EventsPage';
@@ -104,6 +105,16 @@ export function App() {
             element={
               <RequireRole>
                 <PrintPrescriptionPage />
+              </RequireRole>
+            }
+          />
+
+          {/* A4縦 領収書プレビュー・PDFダウンロード・印刷（セラピスト・参加者共通） */}
+          <Route
+            path="/print/receipts/:eventId"
+            element={
+              <RequireRole>
+                <PrintReceiptPage />
               </RequireRole>
             }
           />
