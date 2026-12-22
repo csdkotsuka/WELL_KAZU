@@ -41,8 +41,10 @@ flowchart LR
 | ルーティング | `/api/*` → `functions/api/[[route]].ts`（Hono）、それ以外 → SPA（`index.html` フォールバック） |
 | バインディング | `DB`（D1）, `MEDIA`（R2）, `GEMINI_API_KEY`（Secret）, `GEMINI_MODEL`（既定 **`gemini-4-hydrogen`**＝Gemini 4 Hydrogen）, `SESSION_SECRET`（Secret） |
 | ローカル開発 | `vite`（UI）＋ `wrangler pages dev`（Functions/D1/R2 をMiniflareでローカル実行）。Geminiキー未設定時はモック応答 |
-| セラピスト認証 | ログインID＋パスワード（PBKDF2ハッシュ）→ HttpOnly Cookie の署名付きセッション（HMAC-JWT, 有効期限14日） |
-| 参加者認証 | **QRコードのみ**（パスワードなし）。詳細は 1.1 |
+| セラピスト認証 | ログインID＋パスワード（PBKDF2ハッシュ）／Passkey → HttpOnly Cookie の署名付きセッション（HMAC-JWT, 有効期限14日） |
+| 参加者認証 | **LINEログイン / Googleログイン / メールアドレス＋パスワード（＋パスワード再設定）**。UUID（`users.id`）を軸に識別。ダミーログインはプルダウン形式で維持。設定手順は [`docs/AUTH_SETUP.md`](./docs/AUTH_SETUP.md) |
+| 表示名ルール | 顧客側：ニックネーム優先（未設定時はお名前） ／ 管理者側：`ニックネーム（フルネーム）` |
+| 通知基盤 | メール（Resend API）＋ LINE公式アカウント（Messaging API Push）。未設定時はモック送信＋`notification_logs` に記録 |
 
 ### 1.1 参加者のQRログインとID連携
 

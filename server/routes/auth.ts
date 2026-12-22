@@ -1,28 +1,43 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import {
+  emailLoginSchema,
+  emailRegisterSchema,
+  forgotPasswordSchema,
   personalIntakeSchema,
   qrCheckinExistingSchema,
   qrLinkSchema,
   qrRegisterSchema,
   quickLoginSchema,
   relinkSchema,
+  resetPasswordSchema,
   selfKarteUpdateSchema,
   therapistLoginSchema,
   updateMeSchema,
 } from '../../shared/schemas';
-import type { MemberSelfKarte, ParticipantStatus, PersonalIntakeData, QrEventInfo, QrInviteInfo } from '../../shared/types';
+import type {
+  AuthProvidersStatus,
+  MemberSelfKarte,
+  ParticipantStatus,
+  PersonalIntakeData,
+  QrEventInfo,
+  QrInviteInfo,
+} from '../../shared/types';
 import {
   clearAuthCookies,
   generateUniqueMemberCode,
+  getAppBaseUrl,
   getMe,
+  hashPassword,
   issueDeviceCookie,
   issueSessionCookie,
   requireAuth,
   resolveSessionUser,
   verifyPassword,
 } from '../lib/auth';
-import { fail, nowIso, parseBody, uid } from '../lib/util';
+import { fail, nowIso, parseBody, randomToken, sha256, uid } from '../lib/util';
+import { getLineOfficialUrl } from '../services/line';
+import { sendMail } from '../services/mail';
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -84,6 +99,14 @@ authRoutes.patch('/me', requireAuth, async (c) => {
     sets.push('font_scale = ?');
     vals.push(body.fontScale);
   }
+  if (body.notifyEmail !== undefined) {
+    sets.push('notify_email = ?');
+    vals.push(body.notifyEmail ? 1 : 0);
+  }
+  if (body.notifyLine !== undefined) {
+    sets.push('notify_line = ?');
+    vals.push(body.notifyLine ? 1 : 0);
+  }
   if (sets.length > 0) {
     sets.push('updated_at = ?');
     vals.push(nowIso(), user.id);
@@ -91,6 +114,141 @@ authRoutes.patch('/me', requireAuth, async (c) => {
   }
   const me = await getMe(c.env.DB, user.id);
   return c.json({ data: me });
+});
+
+// 認証プロバイダーの有効状態（ボタン表示や友だち追加導線に使用）
+authRoutes.get('/auth/providers', (c) => {
+  const status: AuthProvidersStatus = {
+    line: Boolean(c.env.LINE_CHANNEL_ID?.trim() && c.env.LINE_CHANNEL_SECRET?.trim()),
+    google: Boolean(c.env.GOOGLE_CLIENT_ID?.trim() && c.env.GOOGLE_CLIENT_SECRET?.trim()),
+    lineOfficialUrl: getLineOfficialUrl(c.env),
+    mailConfigured: Boolean(c.env.RESEND_API_KEY?.trim()),
+  };
+  return c.json({ data: status });
+});
+
+// 会員：メールアドレス＋パスワード新規登録（UUID軸）
+authRoutes.post('/auth/email/register', async (c) => {
+  const body = await parseBody(c, emailRegisterSchema);
+  const email = body.email.trim().toLowerCase();
+
+  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = ?')
+    .bind(email)
+    .first<{ id: string }>();
+  if (existing) {
+    fail(409, 'email_exists', 'このメールアドレスは既に登録されています');
+  }
+
+  const memberId = uid();
+  const passwordHash = await hashPassword(body.password);
+  const now = nowIso();
+  const nickname = body.nickname?.trim() || body.name.trim().split(/\s+/)[0] || body.name.trim();
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO users (id, role, email, password_hash, name, nickname, font_scale, notify_email, notify_line, created_at, updated_at)
+       VALUES (?, 'member', ?, ?, ?, ?, 'normal', 1, 1, ?, ?)`,
+    ).bind(memberId, email, passwordHash, body.name.trim(), nickname.slice(0, 20), now, now),
+    c.env.DB.prepare('INSERT INTO member_profiles (user_id) VALUES (?)').bind(memberId),
+  ]);
+
+  await issueDeviceCookie(c, memberId);
+  await issueSessionCookie(c, { id: memberId, role: 'member' });
+  const me = await getMe(c.env.DB, memberId);
+  return c.json({ data: me }, 201);
+});
+
+// 会員：メールアドレス＋パスワードログイン
+authRoutes.post('/auth/email/login', async (c) => {
+  const body = await parseBody(c, emailLoginSchema);
+  const email = body.email.trim().toLowerCase();
+
+  const row = await c.env.DB.prepare(
+    "SELECT id, password_hash FROM users WHERE lower(email) = ? AND role = 'member'",
+  )
+    .bind(email)
+    .first<{ id: string; password_hash: string | null }>();
+
+  if (!row || !row.password_hash || !(await verifyPassword(body.password, row.password_hash))) {
+    fail(401, 'invalid_credentials', 'メールアドレスまたはパスワードが正しくありません');
+  }
+
+  await issueDeviceCookie(c, row.id);
+  await issueSessionCookie(c, { id: row.id, role: 'member' });
+  const me = await getMe(c.env.DB, row.id);
+  return c.json({ data: me });
+});
+
+// 会員：パスワード再設定メール送信
+authRoutes.post('/auth/email/forgot-password', async (c) => {
+  const body = await parseBody(c, forgotPasswordSchema);
+  const email = body.email.trim().toLowerCase();
+
+  const row = await c.env.DB.prepare(
+    "SELECT id, name, nickname FROM users WHERE lower(email) = ? AND role = 'member'",
+  )
+    .bind(email)
+    .first<{ id: string; name: string; nickname: string | null }>();
+
+  if (row) {
+    const rawToken = randomToken(32);
+    const tokenHash = await sha256(rawToken);
+    const now = nowIso();
+    const expiresAt = new Date(Date.now() + 3600_000).toISOString();
+
+    await c.env.DB.prepare(
+      'INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+      .bind(uid(), row.id, tokenHash, expiresAt, now)
+      .run();
+
+    const resetUrl = `${getAppBaseUrl(c.env, c.req.url)}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    const displayName = row.nickname?.trim() || row.name;
+    await sendMail(c.env, {
+      recipientUserId: row.id,
+      to: email,
+      purpose: 'password_reset',
+      subject: '【WELL_KAZU】パスワード再設定のご案内',
+      text: `${displayName} さん\n\nパスワード再設定のリクエストを受け付けました。\n下記のリンクから1時間以内に新しいパスワードを設定してください。\n\n${resetUrl}\n\nお心当たりがない場合は、このメールを破棄してください。`,
+    });
+  }
+
+  // アカウント存在有無を推測されないよう常に同じ成功メッセージを返す
+  return c.json({
+    data: {
+      ok: true,
+      message: 'ご登録のメールアドレス宛に再設定用の案内を送信しました。',
+    },
+  });
+});
+
+// 会員：パスワード再設定確定
+authRoutes.post('/auth/email/reset-password', async (c) => {
+  const body = await parseBody(c, resetPasswordSchema);
+  const tokenHash = await sha256(body.token);
+  const now = nowIso();
+
+  const row = await c.env.DB.prepare(
+    'SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?',
+  )
+    .bind(tokenHash)
+    .first<{ id: string; user_id: string; expires_at: string; used_at: string | null }>();
+
+  if (!row || row.used_at || row.expires_at < now) {
+    fail(400, 'invalid_token', '再設定リンクが無効か、有効期限が切れています。もう一度お手続きください');
+  }
+
+  const passwordHash = await hashPassword(body.password);
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(
+      passwordHash,
+      now,
+      row.user_id,
+    ),
+    c.env.DB.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ?').bind(now, row.id),
+  ]);
+
+  return c.json({ data: { ok: true } });
 });
 
 function parseStrArray(raw: string | null | undefined): string[] {
@@ -363,13 +521,13 @@ authRoutes.post('/auth/qr/link', async (c) => {
   return c.json({ data: me });
 });
 
-// かんたんログイン用の参加者一覧（名前と会員IDのみ）
+// かんたんログイン用の参加者一覧（名前・ニックネームのみ）
 authRoutes.get('/auth/quick-members', async (c) => {
   const rows = await c.env.DB.prepare(
-    "SELECT id, name, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC",
-  ).all<{ id: string; name: string; member_code: string | null }>();
+    "SELECT id, name, nickname, member_code FROM users WHERE role = 'member' ORDER BY member_code ASC, name ASC",
+  ).all<{ id: string; name: string; nickname: string | null; member_code: string | null }>();
   return c.json({
-    data: rows.results.map((r) => ({ id: r.id, name: r.name, memberCode: r.member_code })),
+    data: rows.results.map((r) => ({ id: r.id, name: r.name, nickname: r.nickname, memberCode: r.member_code })),
   });
 });
 

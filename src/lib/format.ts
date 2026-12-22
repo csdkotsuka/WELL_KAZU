@@ -51,3 +51,18 @@ export function formatRelativeTimeJa(iso: string): string {
   if (diffDays < 30) return `${diffDays}日前`;
   return formatDateJst(iso);
 }
+
+/** 顧客（会員）側での表示名：ニックネーム優先 */
+export function memberDisplayName(name: string | null | undefined, nickname: string | null | undefined): string {
+  const nick = nickname?.trim();
+  if (nick) return nick;
+  return name?.trim() || 'ゲスト';
+}
+
+/** 管理者側での表示名：ニックネーム（フルネーム） */
+export function adminMemberDisplayName(name: string | null | undefined, nickname: string | null | undefined): string {
+  const full = name?.trim() || '未設定';
+  const nick = nickname?.trim();
+  if (nick && nick !== full) return `${nick}（${full}）`;
+  return full;
+}

@@ -37,6 +37,34 @@ export const quickLoginSchema = z.object({
   memberId: z.string().min(1),
 });
 
+export const emailRegisterSchema = z.object({
+  email: z.string().trim().email('正しいメールアドレス形式で入力してください').max(120),
+  password: z.string().min(8, 'パスワードは8文字以上で入力してください').max(128),
+  name: z.string().trim().min(1, 'お名前を入力してください').max(40),
+  nickname: z.string().trim().max(20).optional(),
+});
+
+export const emailLoginSchema = z.object({
+  email: z.string().trim().email('正しいメールアドレス形式で入力してください').max(120),
+  password: z.string().min(1, 'パスワードを入力してください').max(128),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('正しいメールアドレス形式で入力してください').max(120),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(16, 'リセットリンクが無効です'),
+  password: z.string().min(8, 'パスワードは8文字以上で入力してください').max(128),
+});
+
+export const sendNotificationSchema = z.object({
+  memberIds: z.array(z.string().min(1)).min(1, '送信先を1人以上選んでください').max(200),
+  channels: z.array(z.enum(['email', 'line'])).min(1, '送信方法を1つ以上選んでください'),
+  subject: z.string().trim().max(120).optional(),
+  message: z.string().trim().min(1, 'メッセージを入力してください').max(2000),
+});
+
 export const updateMeSchema = z.object({
   name: z.string().trim().min(1, 'お名前を入力してください').max(40).optional(),
   nickname: z.string().trim().max(20).optional(),
@@ -48,6 +76,8 @@ export const updateMeSchema = z.object({
     ])
     .optional(),
   fontScale: z.enum(['normal', 'large', 'xlarge']).optional(),
+  notifyEmail: z.boolean().optional(),
+  notifyLine: z.boolean().optional(),
 });
 
 export const selfKarteUpdateSchema = z.object({

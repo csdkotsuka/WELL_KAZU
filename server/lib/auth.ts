@@ -34,6 +34,28 @@ export async function verifyPassword(password: string, stored: string | null): P
   return actual === hashB64;
 }
 
+const PBKDF2_ITERATIONS = 100_000;
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    key,
+    256,
+  );
+  const saltB64 = btoa(String.fromCharCode(...salt));
+  const hashB64 = btoa(String.fromCharCode(...new Uint8Array(bits)));
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${saltB64}$${hashB64}`;
+}
+
+export function getAppBaseUrl(env: Env, reqUrl: string): string {
+  const configured = env.APP_BASE_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  return new URL(reqUrl).origin;
+}
+
 export async function issueSessionCookie(c: Context<AppEnv>, user: SessionUser): Promise<void> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
   const token = await sign({ sub: user.id, role: user.role, exp }, sessionSecret(c.env), 'HS256');
@@ -131,7 +153,9 @@ export const requireMember = requireRole('member');
 
 export async function getMe(db: D1Database, userId: string): Promise<Me | null> {
   const row = await db
-    .prepare('SELECT id, role, name, nickname, member_code, email, font_scale FROM users WHERE id = ?')
+    .prepare(
+      'SELECT id, role, name, nickname, member_code, email, password_hash, font_scale, notify_email, notify_line FROM users WHERE id = ?',
+    )
     .bind(userId)
     .first<{
       id: string;
@@ -140,9 +164,26 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
       nickname: string | null;
       member_code: string | null;
       email: string | null;
+      password_hash: string | null;
       font_scale: 'normal' | 'large' | 'xlarge';
+      notify_email: number | null;
+      notify_line: number | null;
     }>();
   if (!row) return null;
+
+  const authProviders: ('line' | 'google' | 'email')[] = [];
+  if (row.password_hash) authProviders.push('email');
+  try {
+    const idRows = await db
+      .prepare('SELECT provider FROM user_identities WHERE user_id = ?')
+      .bind(row.id)
+      .all<{ provider: 'line' | 'google' }>();
+    for (const r of idRows.results) {
+      if (!authProviders.includes(r.provider)) authProviders.push(r.provider);
+    }
+  } catch {
+    // マイグレーション未適用時は無視
+  }
 
   let hasPersonal = row.role === 'therapist';
   let unreadCommunityCount = 0;
@@ -194,6 +235,9 @@ export async function getMe(db: D1Database, userId: string): Promise<Me | null> 
     fontScale: row.font_scale,
     hasPersonal,
     unreadCommunityCount,
+    authProviders,
+    notifyEmail: row.notify_email !== 0,
+    notifyLine: row.notify_line !== 0,
   };
 }
 

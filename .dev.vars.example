@@ -2,3 +2,23 @@
 SESSION_SECRET=change-me-to-a-long-random-string
 # 未設定の場合、AI機能はモック応答になります
 GEMINI_API_KEY=
+
+# 公開URL（未設定の場合はリクエスト元URLを使用）
+APP_BASE_URL=http://localhost:5173
+
+# LINE ログイン（OAuth）
+LINE_CHANNEL_ID=
+LINE_CHANNEL_SECRET=
+
+# LINE 公式アカウント（Messaging API）
+LINE_CHANNEL_ACCESS_TOKEN=
+LINE_OFFICIAL_BASIC_ID=
+
+# Google ログイン（OAuth）
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# メール送信（Resend）未設定時はモック送信（DBログ記録）
+RESEND_API_KEY=
+MAIL_FROM=WELL_KAZU <noreply@example.com>
+

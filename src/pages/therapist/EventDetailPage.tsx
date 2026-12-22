@@ -32,11 +32,12 @@ import {
   uploadEventFlyer,
   VenueInputField,
 } from '../../components/EventFormFields';
+import { SendMessageModal } from '../../components/SendMessageModal';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
 import { MachineLoadMatrixTab, PtPhysicalExamTab } from '../../components/wellness/PersonalPtTabs';
 import { ApiClientError, api } from '../../lib/api';
-import { absUrl, formatDateTimeJst } from '../../lib/format';
+import { absUrl, adminMemberDisplayName, formatDateTimeJst } from '../../lib/format';
 
 function isoToJstParts(iso: string): { date: string; time: string } {
   const d = new Date(iso);
@@ -52,6 +53,7 @@ export function EventDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const [ev, setEv] = useState<EventDetail | null>(null);
+  const [msgModalOpen, setMsgModalOpen] = useState(false);
   const [pastVenues, setPastVenues] = useState<string[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [groups, setGroups] = useState<RiskGroup[]>([]);
@@ -372,6 +374,12 @@ export function EventDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-black text-slate-900">参加者・出欠リスト</h2>
             <div className="flex flex-wrap items-center gap-2">
+              {participants.filter((p) => p.status !== 'cancelled').length > 0 && (
+                <Btn variant="secondary" className="min-h-14" onClick={() => setMsgModalOpen(true)}>
+                  <Send className="h-4 w-4" />
+                  参加者へ連絡
+                </Btn>
+              )}
               {addableMembers.length > 0 && (
                 <>
                   <select
@@ -383,7 +391,7 @@ export function EventDetailPage() {
                     <option value="">既存顧客を追加…</option>
                     {addableMembers.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.name}（{m.memberCode}）
+                        {adminMemberDisplayName(m.name, m.nickname)}
                       </option>
                     ))}
                   </select>
@@ -821,6 +829,14 @@ export function EventDetailPage() {
           </Btn>
         </form>
       </Modal>
+
+      <SendMessageModal
+        open={msgModalOpen}
+        onClose={() => setMsgModalOpen(false)}
+        memberIds={participants.filter((p) => p.status !== 'cancelled').map((p) => p.memberId)}
+        recipientLabel={`${ev.title} 参加者`}
+        defaultSubject={`【WELL_KAZU】${ev.title} についてのご案内`}
+      />
     </div>
   );
 }

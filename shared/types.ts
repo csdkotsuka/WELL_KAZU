@@ -12,6 +12,8 @@ export interface ApiError {
   error: { code: string; message: string };
 }
 
+export type AuthProvider = 'line' | 'google' | 'email';
+
 export interface Me {
   id: string;
   role: Role;
@@ -22,6 +24,16 @@ export interface Me {
   fontScale: FontScale;
   hasPersonal: boolean;
   unreadCommunityCount: number;
+  authProviders: AuthProvider[];
+  notifyEmail: boolean;
+  notifyLine: boolean;
+}
+
+export interface AuthProvidersStatus {
+  line: boolean;
+  google: boolean;
+  lineOfficialUrl: string | null;
+  mailConfigured: boolean;
 }
 
 export interface MemberSelfKarte {
@@ -151,6 +163,7 @@ export interface MemberListItem {
   id: string;
   name: string;
   nameKana: string | null;
+  nickname: string | null;
   memberCode: string | null;
   age: number | null;
   tags: RiskTagCode[];

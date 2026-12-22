@@ -1,9 +1,10 @@
 import { CheckCircle2, ClipboardList, LogOut, Mail, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { FontScale, Me, MemberSelfKarte } from '../../../shared/types';
+import type { AuthProvidersStatus, FontScale, Me, MemberSelfKarte } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard } from '../../components/ui';
 import { ApiClientError, api } from '../../lib/api';
 import { useAuth } from '../../lib/authContext';
+import { memberDisplayName } from '../../lib/format';
 
 const PAIN_AREA_OPTIONS = ['首', '肩', '背中', '腰', '股関節', '膝', '足首・足裏', '特になし'] as const;
 const HISTORY_OPTIONS = ['高血圧', '糖尿病', '骨粗鬆症', '心疾患', '腰痛・ヘルニア', '変形性膝関節症', 'めまい', '特になし'] as const;
@@ -14,6 +15,9 @@ export function MemberSettingsPage() {
   const [nickname, setNickname] = useState(me?.nickname ?? '');
   const [email, setEmail] = useState(me?.email ?? '');
   const [fontScale, setFontScale] = useState<FontScale>(me?.fontScale ?? 'normal');
+  const [notifyEmail, setNotifyEmail] = useState(me?.notifyEmail ?? true);
+  const [notifyLine, setNotifyLine] = useState(me?.notifyLine ?? true);
+  const [providers, setProviders] = useState<AuthProvidersStatus | null>(null);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -33,6 +37,10 @@ export function MemberSettingsPage() {
 
   useEffect(() => {
     void refresh();
+    api
+      .get<AuthProvidersStatus>('/auth/providers')
+      .then(setProviders)
+      .catch(() => {});
     void api
       .get<MemberSelfKarte>('/me/karte')
       .then((k) => {
@@ -58,6 +66,8 @@ export function MemberSettingsPage() {
       setNickname(me.nickname ?? '');
       setEmail(me.email ?? '');
       setFontScale(me.fontScale);
+      setNotifyEmail(me.notifyEmail);
+      setNotifyLine(me.notifyLine);
     }
   }, [me]);
 
@@ -71,6 +81,8 @@ export function MemberSettingsPage() {
         nickname,
         email: email.trim(),
         fontScale,
+        notifyEmail,
+        notifyLine,
       });
       setMe(updated);
       setSaved(true);
@@ -129,11 +141,12 @@ export function MemberSettingsPage() {
       {/* 登録状況サマリー */}
       <GlassCard className="space-y-3">
         <div className="text-center">
-          <p className="text-sm font-extrabold text-slate-700">あなたの会員ID（機種変更のときに使います）</p>
-          <p className="text-3xl font-black tracking-wider text-slate-900">{me?.memberCode}</p>
-          <p className="text-base font-bold text-slate-800">{me?.name} さん</p>
+          <p className="text-sm font-extrabold text-slate-700">ニックネーム</p>
+          <p className="text-3xl font-black tracking-tight text-slate-900">
+            {memberDisplayName(me?.name, me?.nickname)} さん
+          </p>
         </div>
-        <div className="grid gap-2 border-t border-slate-200/80 pt-3 text-sm font-bold text-slate-800">
+        <div className="grid gap-2 border-t border-slate-200/80 pt-3 text-base font-bold text-slate-800">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-slate-700">
               <Mail className="h-4 w-4" />
@@ -144,15 +157,29 @@ export function MemberSettingsPage() {
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-700">ニックネーム（仲間表示）</span>
-            <span className="font-black text-slate-900">{me?.nickname || '未設定'}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-700">LINE 予約通知</span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold text-slate-700">
-              準備中
+            <span className="text-slate-700">LINE 連携</span>
+            <span className={me?.authProviders.includes('line') ? 'font-black text-emerald-800' : 'text-slate-600'}>
+              {me?.authProviders.includes('line') ? '連携済み' : '未連携'}
             </span>
           </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-slate-700">Google 連携</span>
+            <span className={me?.authProviders.includes('google') ? 'font-black text-emerald-800' : 'text-slate-600'}>
+              {me?.authProviders.includes('google') ? '連携済み' : '未連携'}
+            </span>
+          </div>
+          {providers?.lineOfficialUrl && (
+            <div className="pt-2">
+              <a
+                href={providers.lineOfficialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#06C755] px-4 text-base font-extrabold text-white"
+              >
+                公式LINEを友だち追加する
+              </a>
+            </div>
+          )}
         </div>
       </GlassCard>
 
@@ -225,6 +252,28 @@ export function MemberSettingsPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-white/70 p-3">
+            <p className="text-base font-extrabold text-slate-800">お知らせ・予約確認の受け取り</p>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 text-base font-bold text-slate-900">
+              <input
+                type="checkbox"
+                checked={notifyEmail}
+                onChange={(e) => setNotifyEmail(e.target.checked)}
+                className="h-6 w-6 accent-slate-900"
+              />
+              メールで受け取る
+            </label>
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 text-base font-bold text-slate-900">
+              <input
+                type="checkbox"
+                checked={notifyLine}
+                onChange={(e) => setNotifyLine(e.target.checked)}
+                className="h-6 w-6 accent-slate-900"
+              />
+              公式LINEで受け取る
+            </label>
           </div>
 
           <Btn type="submit" senior className="w-full">

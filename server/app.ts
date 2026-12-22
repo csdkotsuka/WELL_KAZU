@@ -8,6 +8,8 @@ import { eventRoutes } from './routes/events';
 import { feedRoutes } from './routes/feed';
 import { karteRoutes } from './routes/karte';
 import { memberRoutes } from './routes/members';
+import { notificationRoutes } from './routes/notifications';
+import { oauthRoutes } from './routes/oauth';
 import { passkeyRoutes } from './routes/passkey';
 import { postureRoutes } from './routes/posture';
 import { prescriptionRoutes } from './routes/prescriptions';
@@ -33,6 +35,8 @@ app.onError((err, c) => {
 app.get('/health', (c) => c.json({ data: { ok: true } }));
 
 app.route('/', authRoutes);
+app.route('/', oauthRoutes);
+app.route('/', notificationRoutes);
 app.route('/', passkeyRoutes);
 app.route('/', dashboardRoutes);
 app.route('/', eventRoutes);

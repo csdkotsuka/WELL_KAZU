@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   FileText,
+  Mail,
   Mic,
   Sparkles,
   Trash2,
@@ -12,18 +13,23 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PARTICIPANT_STATUS_LABEL, RISK_TAGS, type RiskTagCode } from '../../../shared/constants';
 import type { CheckSheetCatalogItem, MemberCheckSheetSummary, MemberDetail, TimelineItem } from '../../../shared/types';
-import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
+import { SendMessageModal } from '../../components/SendMessageModal';
+import { Btn, ErrorBanner, GlassCard, LoadingCard, Modal, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetMatrix } from '../../components/wellness/CheckSheetTable';
 import { PeriodicEvalSection } from '../../components/wellness/PeriodicEvalSection';
 import { ApiClientError, api } from '../../lib/api';
-import { formatDateJst, formatDateTimeJst } from '../../lib/format';
+import { adminMemberDisplayName, formatDateJst, formatDateTimeJst } from '../../lib/format';
 
 export function MemberDetailPage() {
   const { id } = useParams();
+  const nav = useNavigate();
   const [member, setMember] = useState<MemberDetail | null>(null);
+  const [msgModalOpen, setMsgModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [checkSheet, setCheckSheet] = useState<MemberCheckSheetSummary | null>(null);
   const [checkSheetCatalog, setCheckSheetCatalog] = useState<CheckSheetCatalogItem[]>([]);
@@ -162,18 +168,47 @@ export function MemberDetailPage() {
     await load();
   }
 
+  async function deleteMember() {
+    if (!id) return;
+    setDeleting(true);
+    setErr(null);
+    try {
+      await api.del(`/members/${id}`);
+      nav('/t/members', { replace: true });
+    } catch (ex) {
+      setErr(ex instanceof ApiClientError ? ex.message : '削除に失敗しました');
+      setDeleteModalOpen(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   if (!member) return <LoadingCard />;
+
+  const displayName = adminMemberDisplayName(member.name, member.nickname);
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`${member.name}${member.age !== null ? ` (${member.age}歳)` : ''}`}
-        subtitle={`会員ID: ${member.memberCode ?? '未発行'} / ニックネーム: ${member.nickname ?? '-'}`}
+        title={`${displayName}${member.age !== null ? ` (${member.age}歳)` : ''}`}
+        subtitle={`管理ID: ${member.id.slice(0, 8)}…`}
         backTo={
           <Link to="/t/members" className="inline-flex items-center gap-1 text-sm font-extrabold text-slate-700">
             <ArrowLeft className="h-4 w-4" />
             参加者一覧へ
           </Link>
+        }
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Btn variant="secondary" onClick={() => setMsgModalOpen(true)}>
+              <Mail className="h-4 w-4" />
+              連絡する
+            </Btn>
+            <Btn variant="secondary" onClick={() => setDeleteModalOpen(true)} className="text-rose-800">
+              <Trash2 className="h-4 w-4" />
+              削除
+            </Btn>
+          </div>
         }
       />
 
@@ -698,6 +733,33 @@ export function MemberDetailPage() {
           )}
         </GlassCard>
       )}
+
+      <SendMessageModal
+        open={msgModalOpen}
+        onClose={() => setMsgModalOpen(false)}
+        memberIds={[member.id]}
+        recipientLabel={displayName}
+      />
+
+      <Modal open={deleteModalOpen} title="この参加者を削除しますか？" onClose={() => setDeleteModalOpen(false)}>
+        <div className="mt-4 space-y-4 text-left">
+          <p className="text-base font-bold text-slate-800">
+            <span className="font-black text-slate-900">{displayName}</span> さんのデータを完全に削除します。この操作は元に戻せません。
+          </p>
+          <div className="flex gap-2">
+            <Btn variant="secondary" onClick={() => setDeleteModalOpen(false)} className="flex-1">
+              キャンセル
+            </Btn>
+            <Btn
+              disabled={deleting}
+              onClick={() => void deleteMember()}
+              className="flex-1 bg-rose-700 text-white hover:bg-rose-800"
+            >
+              {deleting ? '削除中…' : '削除する'}
+            </Btn>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

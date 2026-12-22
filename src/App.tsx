@@ -5,8 +5,10 @@ import { MemberLayout, TherapistLayout } from './components/Layout';
 import { LoadingCard } from './components/ui';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { setupAutoPwaUpdate } from './lib/pwa';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { LoginPage } from './pages/LoginPage';
 import { QrEntryPage } from './pages/QrEntryPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { MemberCommunityPage } from './pages/member/MemberCommunityPage';
 import { MemberEventsPage } from './pages/member/MemberEventsPage';
 import { MemberHomePage } from './pages/member/MemberHomePage';
@@ -52,6 +54,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/q/e/:token" element={<QrEntryPage mode="event" />} />
           <Route path="/q/i/:code" element={<QrEntryPage mode="invite" />} />
 

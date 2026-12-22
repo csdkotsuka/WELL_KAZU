@@ -13,6 +13,7 @@ import {
   syncBidirectionalGoogleCalendar,
   upsertGoogleCalendarEvent,
 } from '../services/gcal';
+import { sendEventReservationNotice } from '../services/notify';
 
 export const eventRoutes = new Hono<AppEnv>();
 
@@ -489,12 +490,20 @@ eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
   const user = c.get('user');
   const eventId = c.req.param('id');
   const ev = await c.env.DB.prepare(
-    `SELECT capacity, status, end_at,
+    `SELECT title, start_at, venue, capacity, status, end_at,
       (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = events.id AND ep.status IN ('reserved','attended')) as cnt
      FROM events WHERE id = ?`,
   )
     .bind(eventId)
-    .first<{ capacity: number; status: string; end_at: string; cnt: number }>();
+    .first<{
+      title: string;
+      start_at: string;
+      venue: string | null;
+      capacity: number;
+      status: string;
+      end_at: string;
+      cnt: number;
+    }>();
   if (!ev || ev.status === 'cancelled') fail(404, 'not_found', 'イベントが見つかりません');
   if (ev.status === 'completed' || ev.end_at < nowIso()) {
     fail(400, 'event_ended', '終了したイベントは予約できません');
@@ -508,6 +517,18 @@ eventRoutes.post('/events/:id/reserve', requireMember, async (c) => {
   )
     .bind(eventId, user.id, status, nowIso())
     .run();
+
+  try {
+    await sendEventReservationNotice(c.env, {
+      memberId: user.id,
+      eventTitle: ev.title,
+      startAt: ev.start_at,
+      venue: ev.venue,
+      status: status === 'waitlisted' ? 'waitlisted' : 'reserved',
+    });
+  } catch {
+    // 通知失敗時も予約自体は成功扱いとする
+  }
 
   return c.json({ data: { status } });
 });

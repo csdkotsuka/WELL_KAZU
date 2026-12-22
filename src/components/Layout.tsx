@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/authContext';
+import { memberDisplayName } from '../lib/format';
 
 export function TherapistLayout() {
   const { me, refresh, logout } = useAuth();
@@ -242,7 +243,7 @@ export function MemberLayout() {
               <div>
                 <span className="block text-base font-black text-slate-900">WELL_KAZU</span>
                 <span className="block text-xs font-bold text-slate-700">
-                  {me?.name} さん {me?.memberCode ? `（${me.memberCode}）` : ''}
+                  {memberDisplayName(me?.name, me?.nickname)} さん
                 </span>
               </div>
             </Link>

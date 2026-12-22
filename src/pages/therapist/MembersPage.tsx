@@ -5,7 +5,7 @@ import type { CheckSheetCatalogItem, MemberCheckSheetSummary, MemberListItem } f
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
 import { ApiClientError, api } from '../../lib/api';
-import { formatDateJst } from '../../lib/format';
+import { adminMemberDisplayName, formatDateJst } from '../../lib/format';
 
 export function MembersPage() {
   const nav = useNavigate();
@@ -186,10 +186,10 @@ export function MembersPage() {
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 text-slate-500" />
                 <input
-                  aria-label="名前や会員IDで検索"
+                  aria-label="名前やニックネームで検索"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="お名前・会員ID（WL-0001）で検索"
+                  placeholder="お名前・ニックネームで検索"
                   className="w-full rounded-2xl border border-slate-300 bg-white py-3 pr-4 pl-11 text-base font-bold text-slate-900"
                 />
               </div>
@@ -206,9 +206,9 @@ export function MembersPage() {
                   <Link to={`/t/members/${m.id}`} className="block space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-xs font-extrabold text-slate-600">{m.memberCode}</p>
                         <h2 className="text-xl font-black text-slate-900">
-                          {m.name} {m.age !== null ? <span className="text-base font-bold">({m.age}歳)</span> : null}
+                          {adminMemberDisplayName(m.name, m.nickname)}{' '}
+                          {m.age !== null ? <span className="text-base font-bold">({m.age}歳)</span> : null}
                         </h2>
                       </div>
                       <div className="flex flex-wrap gap-1">

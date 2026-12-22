@@ -1,36 +1,63 @@
-import { Fingerprint, QrCode, ShieldCheck, Smartphone, UserCheck } from 'lucide-react';
+import { ChevronDown, Fingerprint, Mail, QrCode, ShieldCheck, UserCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { Me } from '../../shared/types';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import type { AuthProvidersStatus, Me } from '../../shared/types';
 import { Btn, ErrorBanner, GlassCard, Modal } from '../components/ui';
 import { ApiClientError, api } from '../lib/api';
 import { useAuth } from '../lib/authContext';
+import { memberDisplayName } from '../lib/format';
 import { isPasskeySupported, loginWithPasskey } from '../lib/passkey';
 
 interface QuickMember {
   id: string;
   name: string;
+  nickname: string | null;
   memberCode: string | null;
 }
 
 export function LoginPage() {
-  const { savedMemberCode, setMe } = useAuth();
+  const { setMe } = useAuth();
   const nav = useNavigate();
+  const [searchParams] = useSearchParams();
 
+  const [providers, setProviders] = useState<AuthProvidersStatus>({
+    line: false,
+    google: false,
+    lineOfficialUrl: null,
+    mailConfigured: false,
+  });
   const [quickMembers, setQuickMembers] = useState<QuickMember[]>([]);
-  const [memberCode, setMemberCode] = useState(savedMemberCode ?? '');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+
+  // メール＋パスワード（ログイン / 新規登録）
+  const [emailTab, setEmailTab] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [nickname, setNickname] = useState('');
+
+  // 管理者モーダル
   const [adminModal, setAdminModal] = useState(false);
   const [loginId, setLoginId] = useState('');
-  const [password, setPassword] = useState('');
-  const [err, setErr] = useState<string | null>(null);
+  const [adminPassword, setAdminPassword] = useState('');
+
+  const [err, setErr] = useState<string | null>(() => searchParams.get('oauth_error'));
   const [adminErr, setAdminErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    api
+      .get<AuthProvidersStatus>('/auth/providers')
+      .then(setProviders)
+      .catch(() => {});
+
     const loadQuick = () => {
       api
         .get<QuickMember[]>('/auth/quick-members')
-        .then(setQuickMembers)
+        .then((list) => {
+          setQuickMembers(list);
+          setSelectedMemberId((prev) => prev || list[0]?.id || '');
+        })
         .catch(() => {});
     };
     loadQuick();
@@ -41,11 +68,20 @@ export function LoginPage() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
-  async function onQuickLogin(memberId: string) {
+  async function onEmailSubmit(e: FormEvent) {
+    e.preventDefault();
     setErr(null);
     setBusy(true);
     try {
-      const me = await api.post<Me>('/auth/quick-login', { memberId });
+      const me =
+        emailTab === 'login'
+          ? await api.post<Me>('/auth/email/login', { email, password })
+          : await api.post<Me>('/auth/email/register', {
+              email,
+              password,
+              name,
+              ...(nickname.trim() ? { nickname: nickname.trim() } : {}),
+            });
       setMe(me);
       nav('/m', { replace: true });
     } catch (ex) {
@@ -55,16 +91,16 @@ export function LoginPage() {
     }
   }
 
-  async function onRelinkSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onQuickLogin() {
+    if (!selectedMemberId) return;
     setErr(null);
     setBusy(true);
     try {
-      const me = await api.post<Me>('/auth/relink', { memberCode });
+      const me = await api.post<Me>('/auth/quick-login', { memberId: selectedMemberId });
       setMe(me);
       nav('/m', { replace: true });
     } catch (ex) {
-      setErr(ex instanceof ApiClientError ? ex.message : '会員IDが見つかりません');
+      setErr(ex instanceof ApiClientError ? ex.message : 'ログインに失敗しました');
     } finally {
       setBusy(false);
     }
@@ -75,7 +111,7 @@ export function LoginPage() {
     setAdminErr(null);
     setBusy(true);
     try {
-      const me = await api.post<Me>('/auth/login', { loginId, password });
+      const me = await api.post<Me>('/auth/login', { loginId, password: adminPassword });
       setMe(me);
       nav('/t', { replace: true });
     } catch (ex) {
@@ -114,67 +150,209 @@ export function LoginPage() {
       <ErrorBanner message={err} />
 
       <div className="space-y-4">
+        {/* SNS ログイン（LINE / Google） */}
+        <GlassCard className="space-y-3">
+          <h2 className="text-center text-xl font-black text-slate-900">かんたんログイン</h2>
+
+          <a
+            href="/api/auth/oauth/line/start"
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-[#06C755] px-5 py-3 text-lg font-extrabold text-white shadow-sm transition hover:brightness-95 focus-visible:ring-4 focus-visible:ring-emerald-300"
+          >
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-black text-[#06C755]">
+              L
+            </span>
+            <span>LINE でログイン</span>
+            {!providers.line && (
+              <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-extrabold">準備中</span>
+            )}
+          </a>
+
+          <a
+            href="/api/auth/oauth/google/start"
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-slate-300 bg-white px-5 py-3 text-lg font-extrabold text-slate-900 shadow-sm transition hover:border-slate-500 focus-visible:ring-4 focus-visible:ring-sky-300"
+          >
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-base font-black text-sky-700">
+              G
+            </span>
+            <span>Google でログイン</span>
+            {!providers.google && (
+              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-extrabold text-slate-700">
+                準備中
+              </span>
+            )}
+          </a>
+        </GlassCard>
+
+        {/* メールアドレス＋パスワード */}
+        <GlassCard className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Mail className="h-5 w-5 text-slate-800" />
+            <h2 className="text-xl font-black text-slate-900">メールアドレスで入る</h2>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1" role="tablist" aria-label="ログイン方法切替">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={emailTab === 'login'}
+              onClick={() => {
+                setEmailTab('login');
+                setErr(null);
+              }}
+              className={`min-h-12 rounded-xl text-base font-extrabold transition ${
+                emailTab === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-700'
+              }`}
+            >
+              ログイン
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={emailTab === 'register'}
+              onClick={() => {
+                setEmailTab('register');
+                setErr(null);
+              }}
+              className={`min-h-12 rounded-xl text-base font-extrabold transition ${
+                emailTab === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-700'
+              }`}
+            >
+              はじめて登録
+            </button>
+          </div>
+
+          <form onSubmit={(e) => void onEmailSubmit(e)} className="space-y-3">
+            {emailTab === 'register' && (
+              <>
+                <div>
+                  <label htmlFor="reg-name" className="mb-1 block text-base font-extrabold text-slate-800">
+                    お名前（フルネーム）
+                  </label>
+                  <input
+                    id="reg-name"
+                    type="text"
+                    required
+                    placeholder="例：山田 花子"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg font-bold text-slate-900 outline-none focus:border-slate-900 focus-visible:ring-4 focus-visible:ring-sky-200"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-nickname" className="mb-1 block text-base font-extrabold text-slate-800">
+                    ニックネーム（画面に表示されます）
+                  </label>
+                  <input
+                    id="reg-nickname"
+                    type="text"
+                    placeholder="例：はなこ"
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg font-bold text-slate-900 outline-none focus:border-slate-900 focus-visible:ring-4 focus-visible:ring-sky-200"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label htmlFor="email" className="mb-1 block text-base font-extrabold text-slate-800">
+                メールアドレス
+              </label>
+              <input
+                id="email"
+                type="email"
+                inputMode="email"
+                required
+                autoComplete="email"
+                placeholder="example@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg font-bold text-slate-900 outline-none focus:border-slate-900 focus-visible:ring-4 focus-visible:ring-sky-200"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="member-password" className="mb-1 block text-base font-extrabold text-slate-800">
+                パスワード{emailTab === 'register' ? '（8文字以上）' : ''}
+              </label>
+              <input
+                id="member-password"
+                type="password"
+                required
+                minLength={emailTab === 'register' ? 8 : 1}
+                autoComplete={emailTab === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg font-bold text-slate-900 outline-none focus:border-slate-900 focus-visible:ring-4 focus-visible:ring-sky-200"
+              />
+            </div>
+
+            <Btn type="submit" senior disabled={busy} className="w-full">
+              {busy ? '確認中…' : emailTab === 'login' ? 'ログイン' : '登録してはじめる'}
+            </Btn>
+
+            {emailTab === 'login' && (
+              <div className="pt-1 text-center">
+                <Link
+                  to="/forgot-password"
+                  className="inline-flex min-h-11 items-center text-base font-extrabold text-sky-900 underline underline-offset-4 hover:text-sky-700"
+                >
+                  パスワードをお忘れですか？
+                </Link>
+              </div>
+            )}
+          </form>
+        </GlassCard>
+
+        {/* ダミーログイン（プルダウンでコンパクトに表示） */}
         {quickMembers.length > 0 && (
           <GlassCard className="space-y-3">
             <div className="flex items-center gap-2">
               <UserCheck className="h-5 w-5 text-sky-800" />
-              <h2 className="text-xl font-black text-slate-900">お名前を選んで入る</h2>
+              <h2 className="text-lg font-black text-slate-900">お試しログイン（お名前を選択）</h2>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {quickMembers.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void onQuickLogin(m.id)}
-                  className="flex min-h-14 items-center justify-between rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left transition hover:border-slate-900 disabled:opacity-50"
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <label htmlFor="quick-member-select" className="sr-only">
+                  お名前を選ぶ
+                </label>
+                <select
+                  id="quick-member-select"
+                  value={selectedMemberId}
+                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  className="min-h-14 w-full appearance-none rounded-2xl border-2 border-slate-300 bg-white py-3 pr-10 pl-4 text-lg font-bold text-slate-900 outline-none focus:border-slate-900 focus-visible:ring-4 focus-visible:ring-sky-200"
                 >
-                  <span className="text-lg font-black text-slate-900">{m.name}</span>
-                  {m.memberCode && <span className="text-xs font-extrabold text-slate-600">{m.memberCode}</span>}
-                </button>
-              ))}
+                  {quickMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {memberDisplayName(m.name, m.nickname)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-5 w-5 -translate-y-1/2 text-slate-700" />
+              </div>
+              <Btn
+                type="button"
+                variant="secondary"
+                disabled={busy || !selectedMemberId}
+                onClick={() => void onQuickLogin()}
+                className="min-h-14 px-6 text-lg"
+              >
+                入る
+              </Btn>
             </div>
           </GlassCard>
         )}
 
-        <GlassCard className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-900">
-              <QrCode className="h-7 w-7" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">QRコードから入る</h2>
-              <p className="mt-1 text-base font-bold leading-relaxed text-slate-800">
-                会場のQRコード、または招待QRコードをカメラで読み取ると次回から自動で入れます。
-              </p>
-            </div>
-          </div>
-        </GlassCard>
-
+        {/* QRコード案内（コンパクト） */}
         <GlassCard>
-          <form onSubmit={(e) => void onRelinkSubmit(e)} className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Smartphone className="h-5 w-5 text-slate-800" />
-              <h2 className="text-lg font-black text-slate-900">会員IDだけで入る</h2>
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-900">
+              <QrCode className="h-6 w-6" />
             </div>
-            <div>
-              <label htmlFor="memberCode" className="mb-1.5 block text-base font-extrabold text-slate-800">
-                会員ID（例: WL-0001）
-              </label>
-              <input
-                id="memberCode"
-                type="text"
-                required
-                placeholder="WL-0001"
-                value={memberCode}
-                onChange={(e) => setMemberCode(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-lg font-bold text-slate-900 outline-none focus:border-slate-900"
-              />
-            </div>
-            <Btn type="submit" senior disabled={busy} className="w-full">
-              {busy ? '確認中…' : 'この会員IDで入る'}
-            </Btn>
-          </form>
+            <p className="text-base font-bold leading-snug text-slate-800">
+              会場のQRコードを読み取ると、そのまま出席登録できます。
+            </p>
+          </div>
         </GlassCard>
 
         <div className="pt-2 text-center">
@@ -231,8 +409,8 @@ export function LoginPage() {
                 type="password"
                 required
                 autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
                 className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
               />
             </div>

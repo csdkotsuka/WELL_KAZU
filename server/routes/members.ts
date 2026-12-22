@@ -31,7 +31,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
   const tag = c.req.query('tag')?.trim() ?? '';
 
   const rows = await c.env.DB.prepare(
-    `SELECT u.id, u.name, u.name_kana, u.member_code, u.birth_date,
+    `SELECT u.id, u.name, u.name_kana, u.nickname, u.member_code, u.birth_date,
        (SELECT MAX(COALESCE(ep.checked_in_at, e.start_at))
         FROM event_participants ep JOIN events e ON e.id = ep.event_id
         WHERE ep.member_id = u.id AND ep.status = 'attended') as last_visit,
@@ -47,6 +47,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
     id: string;
     name: string;
     name_kana: string | null;
+    nickname: string | null;
     member_code: string | null;
     birth_date: string | null;
     last_visit: string | null;
@@ -69,6 +70,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
     id: r.id,
     name: r.name,
     nameKana: r.name_kana,
+    nickname: r.nickname,
     memberCode: r.member_code,
     age: ageFrom(r.birth_date),
     tags: tagMap.get(r.id) ?? [],
@@ -83,6 +85,7 @@ memberRoutes.get('/members', requireTherapist, async (c) => {
       (m) =>
         m.name.toLowerCase().includes(ql) ||
         (m.nameKana?.toLowerCase().includes(ql) ?? false) ||
+        (m.nickname?.toLowerCase().includes(ql) ?? false) ||
         (m.memberCode?.toLowerCase().includes(ql) ?? false),
     );
   }
@@ -537,5 +540,16 @@ memberRoutes.patch('/risk-tags/:tagId', requireTherapist, async (c) => {
   await c.env.DB.prepare('UPDATE member_risk_tags SET status = ?, reviewed_at = ? WHERE id = ?')
     .bind(body.status, nowIso(), c.req.param('tagId'))
     .run();
+  return c.json({ data: { ok: true } });
+});
+
+memberRoutes.delete('/members/:id', requireTherapist, async (c) => {
+  const memberId = c.req.param('id');
+  const existing = await c.env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'member'")
+    .bind(memberId)
+    .first<{ id: string }>();
+  if (!existing) fail(404, 'not_found', '参加者が見つかりません');
+
+  await c.env.DB.prepare("DELETE FROM users WHERE id = ? AND role = 'member'").bind(memberId).run();
   return c.json({ data: { ok: true } });
 });
