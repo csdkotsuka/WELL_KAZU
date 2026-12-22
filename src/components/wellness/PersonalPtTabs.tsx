@@ -3,40 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PSPO_MACHINES } from '../../../shared/constants';
 import type { MachineLoadLog, PtEvalRecord } from '../../../shared/types';
 import { ApiClientError, api } from '../../lib/api';
+import {
+  startGeminiLiveTranscription,
+  type LiveTranscribeSession,
+  type LiveTranscribeStatus,
+} from '../../lib/geminiLive';
 import { Btn, ErrorBanner, GlassCard } from '../ui';
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  0?: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-}
-
-function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
 
 function todayJstStr(): string {
   const jst = new Date(Date.now() + 9 * 3600_000);
@@ -53,11 +25,12 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
   const [records, setRecords] = useState<PtEvalRecord[]>([]);
   const [evalDate, setEvalDate] = useState(todayJstStr);
   const [note, setNote] = useState('');
-  const [listening, setListening] = useState(false);
+  const [interimText, setInterimText] = useState('');
+  const [liveStatus, setLiveStatus] = useState<LiveTranscribeStatus>('idle');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const recogRef = useRef<SpeechRecognitionLike | null>(null);
+  const sessionRef = useRef<LiveTranscribeSession | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -71,47 +44,35 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
   useEffect(() => {
     void load();
     return () => {
-      recogRef.current?.stop();
+      sessionRef.current?.stop();
     };
   }, [load]);
 
-  function toggleVoice() {
-    if (listening) {
-      recogRef.current?.stop();
-      setListening(false);
+  async function toggleVoice() {
+    if (liveStatus === 'listening' || liveStatus === 'connecting') {
+      sessionRef.current?.stop();
+      sessionRef.current = null;
       return;
     }
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setErr('このブラウザは音声入力に対応していません。Safari / Chrome でお試しください。');
-      return;
-    }
+    if (liveStatus === 'stopping') return;
     setErr(null);
-    const recog = new Ctor();
-    recog.lang = 'ja-JP';
-    recog.continuous = true;
-    recog.interimResults = false;
-    recog.onresult = (ev) => {
-      let appended = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
-        const res = ev.results[i];
-        if (res?.isFinal && res[0]?.transcript) {
-          appended += res[0].transcript;
-        }
-      }
-      if (appended) {
-        setNote((prev) => (prev ? `${prev} ${appended}` : appended));
-      }
-    };
-    recog.onerror = () => {
-      setListening(false);
-    };
-    recog.onend = () => {
-      setListening(false);
-    };
-    recogRef.current = recog;
-    recog.start();
-    setListening(true);
+    setInterimText('');
+    try {
+      const session = await startGeminiLiveTranscription({
+        onStatus: setLiveStatus,
+        onInterim: setInterimText,
+        onFinal: (text) => {
+          setNote((prev) => (prev ? `${prev} ${text}` : text));
+        },
+        onError: (msg) => {
+          setErr(msg);
+          sessionRef.current = null;
+        },
+      });
+      sessionRef.current = session;
+    } catch {
+      sessionRef.current = null;
+    }
   }
 
   async function save() {
@@ -145,6 +106,8 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
     }
   }
 
+  const isActive = liveStatus === 'listening' || liveStatus === 'connecting';
+
   return (
     <div className="space-y-4">
       <GlassCard className="space-y-4">
@@ -152,15 +115,22 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
           <h2 className="text-lg font-black text-slate-900">理学的検査（PT評価メモ）</h2>
           <button
             type="button"
-            onClick={toggleVoice}
+            disabled={liveStatus === 'stopping'}
+            onClick={() => void toggleVoice()}
             className={`inline-flex min-h-12 items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold transition ${
-              listening
+              isActive
                 ? 'bg-rose-600 text-white shadow-sm'
                 : 'border border-orange-300 bg-orange-50 text-orange-950 hover:bg-orange-100'
             }`}
           >
-            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {listening ? '音声入力を停止' : '音声で入力する'}
+            {isActive ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            {liveStatus === 'connecting'
+              ? '接続中…'
+              : liveStatus === 'listening'
+                ? '音声入力を停止'
+                : liveStatus === 'stopping'
+                  ? '確定中…'
+                  : '音声で入力する'}
           </button>
         </div>
 
@@ -191,8 +161,13 @@ export function PtPhysicalExamTab({ memberId, eventId }: { memberId: string; eve
             placeholder="例：肩関節外転 右140°/左165°、インピンジメントサイン陰性。SLR 右65°でハムストリングス張りあり。"
             className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
           />
+          {liveStatus === 'listening' && (
+            <p className="mt-2 rounded-xl border border-orange-200 bg-orange-50/90 px-3 py-2 text-sm font-bold text-orange-950">
+              {interimText ? `聞き取り中：${interimText}` : 'マイクで話しかけてください…（Gemini Live API）'}
+            </p>
+          )}
           <p className="mt-1 text-xs font-bold text-slate-600">
-            ※音声入力は端末のリアルタイム音声認識（Web Speech API）を利用しています。
+            ※音声入力は Gemini Live API（`gemini-transcribe-live-1`・短命トークン接続）を利用しています。
           </p>
         </div>
 

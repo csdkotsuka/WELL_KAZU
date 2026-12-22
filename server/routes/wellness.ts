@@ -9,6 +9,7 @@ import type { DailyConditionLog, MachineLoadLog, PeriodicEvaluation, PtEvalRecor
 import type { AppEnv } from '../env';
 import { requireMember, requireTherapist } from '../lib/auth';
 import { fail, jstDate, nowIso, parseBody, uid } from '../lib/util';
+import { createLiveTranscribeToken } from '../services/ai';
 
 export const wellnessRoutes = new Hono<AppEnv>();
 
@@ -315,3 +316,15 @@ wellnessRoutes.put('/members/:id/machine-loads', requireTherapist, async (c) => 
     data: { machineId: body.machineId, logDate: body.logDate, loadValue: body.loadValue, updatedAt: now },
   });
 });
+
+// ---------- Gemini Live API: リアルタイム文字起こし用短命トークン発行 ----------
+wellnessRoutes.post('/ai/live-token', requireTherapist, async (c) => {
+  try {
+    const data = await createLiveTranscribeToken(c.env);
+    return c.json({ data });
+  } catch (ex) {
+    const msg = ex instanceof Error ? ex.message : 'トークン発行に失敗しました';
+    fail(502, 'live_token_error', msg);
+  }
+});
+

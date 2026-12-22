@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, Modality, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import type { Env } from '../env';
 import { DEFAULT_GEMINI_MODEL, RISK_TAGS } from '../../shared/constants';
@@ -426,3 +426,49 @@ ${contextText}`;
     mode,
   };
 }
+
+// ---------- Gemini Live API: リアルタイム文字起こし用短命トークン ----------
+export const LIVE_TRANSCRIBE_MODEL = 'gemini-transcribe-live-1';
+const LIVE_CONSTRAINED_WS_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+
+export async function createLiveTranscribeToken(env: Env): Promise<{
+  token: string;
+  model: string;
+  wsUrl: string;
+}> {
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY が未設定のため、Gemini Live API を利用できません。');
+  }
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { apiVersion: 'v1beta' },
+  });
+  const now = Date.now();
+  const tokenRes = await ai.authTokens.create({
+    config: {
+      uses: 1,
+      newSessionExpireTime: new Date(now + 2 * 60_000).toISOString(),
+      expireTime: new Date(now + 30 * 60_000).toISOString(),
+      liveConnectConstraints: {
+        model: LIVE_TRANSCRIBE_MODEL,
+        config: {
+          responseModalities: [Modality.TEXT],
+          inputAudioTranscription: {
+            languageCodes: ['ja-JP'],
+          },
+        },
+      },
+    },
+  });
+  if (!tokenRes.name) {
+    throw new Error('Gemini Live API の短命トークン発行に失敗しました。');
+  }
+  return {
+    token: tokenRes.name,
+    model: LIVE_TRANSCRIBE_MODEL,
+    wsUrl: LIVE_CONSTRAINED_WS_URL,
+  };
+}
+
