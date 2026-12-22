@@ -25,6 +25,7 @@ export function PostureCapturePage() {
   const [afterId, setAfterId] = useState('');
 
   const [err, setErr] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadHistory = useCallback(async () => {
@@ -46,7 +47,7 @@ export function PostureCapturePage() {
   async function uploadOne(mode: PoseGuideMode): Promise<string | null> {
     const file = files[mode];
     if (!file || !memberId) return null;
-    const blob = await resizeImageToJpeg(file);
+    const blob = await resizeImageToJpeg(file, 960);
     const up = await api.upload(blob, memberId, 'posture');
     return up.key;
   }
@@ -54,6 +55,7 @@ export function PostureCapturePage() {
   async function onUploadAndAnalyze() {
     if (!memberId || selectedCount === 0) return;
     setErr(null);
+    setStatusMsg(null);
     setBusy(true);
     try {
       const [
@@ -84,6 +86,7 @@ export function PostureCapturePage() {
       });
       await api.post(`/postures/${created.id}/analyze`);
       setFiles({});
+      setStatusMsg('写真を保存し、AI姿勢分析を完了しました！下の履歴で確認できます。');
       await loadHistory();
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '登録・分析に失敗しました');
@@ -182,6 +185,18 @@ export function PostureCapturePage() {
             );
           })}
         </div>
+
+        <ErrorBanner message={err} />
+
+        {statusMsg && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-emerald-400 bg-emerald-50 px-4 py-3 text-center text-sm font-black text-emerald-950"
+          >
+            {statusMsg}
+          </p>
+        )}
 
         <Btn
           disabled={busy || selectedCount === 0}

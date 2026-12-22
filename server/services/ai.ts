@@ -56,13 +56,28 @@ function arrayBufferToBase64(buf: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function loadR2InlinePart(bucket: R2Bucket | undefined, key: string | null): Promise<{ inlineData: { mimeType: string; data: string } } | null> {
-  if (!bucket || !key) return null;
-  const obj = await bucket.get(key);
-  if (!obj) return null;
-  const buf = await obj.arrayBuffer();
-  const mimeType = obj.httpMetadata?.contentType || 'image/jpeg';
-  return { inlineData: { mimeType, data: arrayBufferToBase64(buf) } };
+async function loadMediaInlinePart(
+  env: Env,
+  key: string | null,
+): Promise<{ inlineData: { mimeType: string; data: string } } | null> {
+  if (!key) return null;
+  if (env.MEDIA) {
+    const obj = await env.MEDIA.get(key);
+    if (!obj) return null;
+    const buf = await obj.arrayBuffer();
+    const mimeType = obj.httpMetadata?.contentType || 'image/jpeg';
+    return { inlineData: { mimeType, data: arrayBufferToBase64(buf) } };
+  }
+  const blob = await env.DB.prepare('SELECT data_base64 FROM media_blobs WHERE key = ?')
+    .bind(key)
+    .first<{ data_base64: string }>()
+    .catch(() => null);
+  if (!blob) return null;
+  const meta = await env.DB.prepare('SELECT mime FROM media_objects WHERE key = ?')
+    .bind(key)
+    .first<{ mime: string }>()
+    .catch(() => null);
+  return { inlineData: { mimeType: meta?.mime || 'image/jpeg', data: blob.data_base64 } };
 }
 
 async function callGeminiStructured<S extends z.ZodType>(
@@ -143,7 +158,7 @@ ${TAG_LIST_PROMPT}
   ];
   for (const [label, key] of entries) {
     if (!key) continue;
-    const part = await loadR2InlinePart(env.MEDIA, key);
+    const part = await loadMediaInlinePart(env, key);
     if (part) parts.push(label, part);
   }
 
@@ -185,10 +200,10 @@ export async function comparePosture(
 Before分析: ${JSON.stringify(before.analysis ?? {})}
 After分析: ${JSON.stringify(after.analysis ?? {})}`,
   ];
-  const bf = await loadR2InlinePart(env.MEDIA, before.frontKey);
-  const bs = await loadR2InlinePart(env.MEDIA, before.sideKey);
-  const af = await loadR2InlinePart(env.MEDIA, after.frontKey);
-  const as = await loadR2InlinePart(env.MEDIA, after.sideKey);
+  const bf = await loadMediaInlinePart(env, before.frontKey);
+  const bs = await loadMediaInlinePart(env, before.sideKey);
+  const af = await loadMediaInlinePart(env, after.frontKey);
+  const as = await loadMediaInlinePart(env, after.sideKey);
   if (bf) parts.push('【Before 正面】', bf);
   if (bs) parts.push('【Before 側面】', bs);
   if (af) parts.push('【After 正面】', af);
@@ -271,7 +286,7 @@ export async function transcribeAudio(
   env: Env,
   audioKey: string,
 ): Promise<{ transcript: string; mode: 'gemini' | 'mock' }> {
-  const audioPart = await loadR2InlinePart(env.MEDIA, audioKey);
+  const audioPart = await loadMediaInlinePart(env, audioKey);
   if (!audioPart) {
     return { transcript: '（音声データが見つかりませんでした）', mode: 'mock' };
   }

@@ -11,6 +11,25 @@ export const postureRoutes = new Hono<AppEnv>();
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg']);
 
+function arrayBufferToBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
 postureRoutes.post('/media/upload', requireTherapist, async (c) => {
   const form = await c.req.formData();
   const file = form.get('file');
@@ -26,13 +45,24 @@ postureRoutes.post('/media/upload', requireTherapist, async (c) => {
   const owner = typeof memberId === 'string' && memberId ? memberId : null;
   const ext = mime.split('/')[1]?.replace('mpeg', 'mp3') ?? 'bin';
   const key = `${k}/${owner ?? 'common'}/${uid()}.${ext}`;
+  const buf = await file.arrayBuffer();
+  const now = nowIso();
 
-  if (!c.env.MEDIA) fail(500, 'r2_not_configured', '画像ストレージ（R2）がまだ設定されていません');
-  await c.env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mime } });
+  if (c.env.MEDIA) {
+    await c.env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime } });
+  } else {
+    // R2 未設定時は D1 の media_blobs テーブルへ保存（アプリを止めずに永続化）
+    await c.env.DB.prepare(
+      'INSERT INTO media_blobs (key, data_base64, created_at) VALUES (?, ?, ?)',
+    )
+      .bind(key, arrayBufferToBase64(buf), now)
+      .run();
+  }
+
   await c.env.DB.prepare(
     'INSERT INTO media_objects (key, owner_member_id, kind, mime, size, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   )
-    .bind(key, owner, k, mime, file.size, nowIso())
+    .bind(key, owner, k, mime, file.size, now)
     .run();
 
   return c.json({ data: { key, url: mediaUrl(key) } }, 201);
@@ -50,13 +80,26 @@ postureRoutes.get('/media/:key', requireAuth, async (c) => {
     fail(403, 'forbidden', 'この画像を表示する権限がありません');
   }
 
-  if (!c.env.MEDIA) fail(500, 'r2_not_configured', '画像ストレージ（R2）がまだ設定されていません');
-  const obj = await c.env.MEDIA.get(key);
-  if (!obj) fail(404, 'not_found', 'メディア実体が見つかりません');
+  if (c.env.MEDIA) {
+    const obj = await c.env.MEDIA.get(key);
+    if (!obj) fail(404, 'not_found', 'メディア実体が見つかりません');
+    return new Response(obj.body, {
+      headers: {
+        'Content-Type': meta.mime || obj.httpMetadata?.contentType || 'application/octet-stream',
+        'Cache-Control': 'private, max-age=3600',
+      },
+    });
+  }
 
-  return new Response(obj.body, {
+  const blob = await c.env.DB.prepare('SELECT data_base64 FROM media_blobs WHERE key = ?')
+    .bind(key)
+    .first<{ data_base64: string }>();
+  if (!blob) fail(404, 'not_found', 'メディア実体が見つかりません');
+
+  const bytes = base64ToUint8Array(blob.data_base64);
+  return new Response(bytes.buffer as ArrayBuffer, {
     headers: {
-      'Content-Type': meta.mime || obj.httpMetadata?.contentType || 'application/octet-stream',
+      'Content-Type': meta.mime || 'application/octet-stream',
       'Cache-Control': 'private, max-age=3600',
     },
   });
