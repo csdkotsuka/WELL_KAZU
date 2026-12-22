@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { computeEventStatus, findRiskTag, PARTICIPANT_STATUS_LABEL, roundTo10Min } from '../../../shared/constants';
 import type {
   BroadcastPreviewItem,
+  CheckSheetCatalogItem,
   EventDetail,
   Exercise,
   MemberCheckSheetSummary,
@@ -56,6 +57,7 @@ export function EventDetailPage() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [allMembers, setAllMembers] = useState<MemberListItem[]>([]);
   const [checkSheets, setCheckSheets] = useState<MemberCheckSheetSummary[]>([]);
+  const [checkSheetCatalog, setCheckSheetCatalog] = useState<CheckSheetCatalogItem[]>([]);
   const [tab, setTab] = useState<'participants' | 'progress' | 'risk' | 'broadcast' | 'edit'>('participants');
   const [showQr, setShowQr] = useState(false);
   const [addMemberId, setAddMemberId] = useState('');
@@ -87,7 +89,7 @@ export function EventDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, parts, grps, exs, mems, venues, sheets] = await Promise.all([
+      const [detail, parts, grps, exs, mems, venues, sheets, cat] = await Promise.all([
         api.get<EventDetail>(`/events/${id}`),
         api.get<Participant[]>(`/events/${id}/participants`),
         api.get<RiskGroup[]>(`/events/${id}/risk-groups`),
@@ -95,6 +97,7 @@ export function EventDetailPage() {
         api.get<MemberListItem[]>('/members'),
         api.get<string[]>('/events/venues').catch(() => [] as string[]),
         api.get<MemberCheckSheetSummary[]>('/check-sheets').catch(() => [] as MemberCheckSheetSummary[]),
+        api.get<CheckSheetCatalogItem[]>('/check-sheets/catalog').catch(() => [] as CheckSheetCatalogItem[]),
       ]);
       setEv(detail);
       setPastVenues(venues);
@@ -103,6 +106,7 @@ export function EventDetailPage() {
       setExercises(exs);
       setAllMembers(mems);
       setCheckSheets(sheets);
+      setCheckSheetCatalog(cat);
 
       // 編集フォームへ反映
       const s = isoToJstParts(detail.startAt);
@@ -440,6 +444,7 @@ export function EventDetailPage() {
             </GlassCard>
 
             <CheckSheetSummaryList
+              catalog={checkSheetCatalog}
               summaries={eventCheckSheets}
               emptyText="まだ参加者のチェックリスト記録がありません。"
             />

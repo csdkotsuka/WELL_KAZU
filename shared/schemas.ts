@@ -289,10 +289,10 @@ export const periodicEvalInputSchema = z.object({
   nextGoal: z.string().max(500).nullable(),
 });
 
-// ---------- 美尻体操 30日チェック表 ----------
+// ---------- 美尻体操 30日チェック表（種目はDB exercisesテーブルを単一情報源として検証） ----------
 export const checkSheetDayInputSchema = z.object({
   checkedDate: isoDate.nullable().optional(),
-  items: z.array(z.enum(['mermaid', 'pelvis', 'marching', 'tiptoe', 'airplane', 'twist'])).max(6),
+  items: z.array(z.string().trim().min(1).max(60)).max(30),
 });
 
 export const checkSheetGoalInputSchema = z.object({

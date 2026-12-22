@@ -15,7 +15,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PARTICIPANT_STATUS_LABEL, RISK_TAGS, type RiskTagCode } from '../../../shared/constants';
-import type { MemberCheckSheetSummary, MemberDetail, TimelineItem } from '../../../shared/types';
+import type { CheckSheetCatalogItem, MemberCheckSheetSummary, MemberDetail, TimelineItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetMatrix } from '../../components/wellness/CheckSheetTable';
 import { PeriodicEvalSection } from '../../components/wellness/PeriodicEvalSection';
@@ -27,6 +27,7 @@ export function MemberDetailPage() {
   const [member, setMember] = useState<MemberDetail | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [checkSheet, setCheckSheet] = useState<MemberCheckSheetSummary | null>(null);
+  const [checkSheetCatalog, setCheckSheetCatalog] = useState<CheckSheetCatalogItem[]>([]);
   const [tab, setTab] = useState<'profile' | 'eval' | 'posture' | 'prescription' | 'timeline'>('profile');
   const [filterKind, setFilterKind] = useState<string>('all');
   const [showIntakeForm, setShowIntakeForm] = useState(false);
@@ -55,14 +56,16 @@ export function MemberDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [m, tl, sheets] = await Promise.all([
+      const [m, tl, sheets, cat] = await Promise.all([
         api.get<MemberDetail>(`/members/${id}`),
         api.get<TimelineItem[]>(`/members/${id}/timeline${filterKind === 'all' ? '' : `?types=${filterKind}`}`),
         api.get<MemberCheckSheetSummary[]>('/check-sheets').catch(() => [] as MemberCheckSheetSummary[]),
+        api.get<CheckSheetCatalogItem[]>('/check-sheets/catalog').catch(() => [] as CheckSheetCatalogItem[]),
       ]);
       setMember(m);
       setTimeline(tl);
       setCheckSheet(sheets.find((s) => s.memberId === id) ?? null);
+      setCheckSheetCatalog(cat);
       setEditName(m.name);
       setEditNameKana(m.nameKana ?? '');
       setEditNickname(m.nickname ?? '');
@@ -591,7 +594,7 @@ export function MemberDetailPage() {
               </div>
             </div>
 
-            <CheckSheetMatrix entries={checkSheet?.entries ?? []} />
+            <CheckSheetMatrix catalog={checkSheetCatalog} entries={checkSheet?.entries ?? []} />
           </GlassCard>
 
           <GlassCard className="space-y-3">

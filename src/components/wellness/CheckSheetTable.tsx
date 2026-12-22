@@ -1,14 +1,13 @@
 import { Check, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { CHECK_SHEET_EXERCISES } from '../../../shared/constants';
-import type { CheckSheetEntry, MemberCheckSheetSummary } from '../../../shared/types';
+import type { CheckSheetCatalogItem, CheckSheetEntry, MemberCheckSheetSummary } from '../../../shared/types';
 import { GlassCard } from '../ui';
 
 const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
 
 export function CheckSheetRotateHint() {
   return (
-    <p className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-extrabold text-sky-900 sm:hidden">
+    <p className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-orange-900 sm:hidden">
       <Smartphone className="h-4 w-4 shrink-0 rotate-90" />
       <span>スマホを横向きにすると見やすくなります</span>
     </p>
@@ -16,13 +15,15 @@ export function CheckSheetRotateHint() {
 }
 
 /**
- * 30日×4種目の共通チェックリスト表（読み取り専用）
- * 管理者（顧客一覧・イベント詳細）・顧客（履歴確認）で同じ表示を共有する
+ * 30日×全種目の共通チェックリスト表（読み取り専用）
+ * 種目は DB の exercises テーブルから動的取得した catalog を単一情報源として表示する。
  */
 export function CheckSheetMatrix({
+  catalog,
   entries,
   highlightDay,
 }: {
+  catalog: readonly CheckSheetCatalogItem[];
   entries: CheckSheetEntry[];
   highlightDay?: number;
 }) {
@@ -47,7 +48,7 @@ export function CheckSheetMatrix({
                 return (
                   <th
                     key={d}
-                    className={`w-8 py-1 font-extrabold leading-tight ${isHl ? 'rounded-t-lg bg-sky-100 text-sky-950' : ''}`}
+                    className={`w-8 py-1 font-extrabold leading-tight ${isHl ? 'rounded-t-lg bg-orange-100 text-orange-950' : ''}`}
                   >
                     <span className="block">{d}</span>
                     <span className="block text-[10px] font-bold text-slate-600">{md || '-'}</span>
@@ -57,7 +58,7 @@ export function CheckSheetMatrix({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
-            {CHECK_SHEET_EXERCISES.map((ex) => (
+            {catalog.map((ex) => (
               <tr key={ex.id}>
                 <td className="py-1.5 pr-2 text-left font-bold text-slate-900 whitespace-nowrap">
                   {ex.num}. {ex.label}
@@ -66,7 +67,7 @@ export function CheckSheetMatrix({
                   const done = entryMap.get(d)?.items.includes(ex.id) ?? false;
                   const isHl = highlightDay === d;
                   return (
-                    <td key={d} className={`py-1.5 ${isHl ? 'bg-sky-50' : ''}`}>
+                    <td key={d} className={`py-1.5 ${isHl ? 'bg-orange-50' : ''}`}>
                       {done ? (
                         <span
                           aria-label={`${d}日目 ${ex.label} 実施`}
@@ -93,9 +94,11 @@ export function CheckSheetMatrix({
  * 管理者向けの個人別チェックリスト一覧（メンバーごとに統一カードで表示）
  */
 export function CheckSheetSummaryList({
+  catalog,
   summaries,
   emptyText = 'チェックリストの記録はまだありません。',
 }: {
+  catalog: readonly CheckSheetCatalogItem[];
   summaries: MemberCheckSheetSummary[];
   emptyText?: string;
 }) {
@@ -132,7 +135,7 @@ export function CheckSheetSummaryList({
             </div>
           </div>
 
-          <CheckSheetMatrix entries={s.entries} />
+          <CheckSheetMatrix catalog={catalog} entries={s.entries} />
         </GlassCard>
       ))}
     </div>

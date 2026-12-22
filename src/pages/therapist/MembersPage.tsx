@@ -2,7 +2,7 @@ import { Camera, ClipboardCheck, Search, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RISK_TAGS } from '../../../shared/constants';
-import type { MemberCheckSheetSummary, MemberListItem } from '../../../shared/types';
+import type { CheckSheetCatalogItem, MemberCheckSheetSummary, MemberListItem } from '../../../shared/types';
 import { Btn, ErrorBanner, GlassCard, LoadingCard, PageHeader, RiskTagBadge } from '../../components/ui';
 import { CheckSheetSummaryList } from '../../components/wellness/CheckSheetTable';
 import { ApiClientError, api } from '../../lib/api';
@@ -13,6 +13,7 @@ export function MembersPage() {
   const [tab, setTab] = useState<'list' | 'checksheet'>('list');
   const [members, setMembers] = useState<MemberListItem[]>([]);
   const [checkSheets, setCheckSheets] = useState<MemberCheckSheetSummary[]>([]);
+  const [catalog, setCatalog] = useState<CheckSheetCatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
@@ -32,12 +33,14 @@ export function MembersPage() {
       if (q) p.set('q', q);
       if (tag) p.set('tag', tag);
       const qs = p.toString();
-      const [mems, sheets] = await Promise.all([
+      const [mems, sheets, cat] = await Promise.all([
         api.get<MemberListItem[]>(`/members${qs ? `?${qs}` : ''}`),
         api.get<MemberCheckSheetSummary[]>('/check-sheets'),
+        api.get<CheckSheetCatalogItem[]>('/check-sheets/catalog').catch(() => [] as CheckSheetCatalogItem[]),
       ]);
       setMembers(mems);
       setCheckSheets(sheets);
+      setCatalog(cat);
     } catch (ex) {
       setErr(ex instanceof ApiClientError ? ex.message : '読み込みに失敗しました');
     } finally {
@@ -282,7 +285,7 @@ export function MembersPage() {
         loading ? (
           <LoadingCard />
         ) : (
-          <CheckSheetSummaryList summaries={checkSheets} />
+          <CheckSheetSummaryList catalog={catalog} summaries={checkSheets} />
         )
       )}
     </div>

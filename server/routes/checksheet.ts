@@ -1,15 +1,58 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CHECK_SHEET_ITEM_IDS } from '../../shared/constants';
 import { checkSheetDayInputSchema, checkSheetGoalInputSchema } from '../../shared/schemas';
-import type { CheckSheetData, CheckSheetEntry, MemberCheckSheetSummary } from '../../shared/types';
+import type {
+  CheckSheetCatalogItem,
+  CheckSheetData,
+  CheckSheetEntry,
+  MemberCheckSheetSummary,
+} from '../../shared/types';
 import type { AppEnv } from '../env';
 import { requireMember, requireTherapist } from '../lib/auth';
 import { fail, jstDate, nowIso, parseBody, parseJson, uid } from '../lib/util';
 
 export const checkSheetRoutes = new Hono<AppEnv>();
 
-const itemsArraySchema = z.array(z.enum(CHECK_SHEET_ITEM_IDS));
+const itemsArraySchema = z.array(z.string());
+
+/**
+ * 過去のチェック表に保存されている旧キー（4種目／6種目時代の短縮キー）を
+ * exercises テーブルの正規IDへ変換する互換マップ。
+ * これにより過去実績を一切失わずに単一マスター（exercises）へ統合する。
+ */
+const LEGACY_KEY_TO_EXERCISE_ID: Readonly<Record<string, string>> = {
+  mermaid: 'ex1',
+  pelvis: 'ex2',
+  marching: 'ex3',
+  tiptoe: 'ex4',
+  airplane: 'ex5',
+  twist: 'ex6',
+};
+
+const FALLBACK_LABELS: Readonly<Record<string, string>> = {
+  ex1: 'マーメイド伸び',
+  ex2: '骨盤ゆらゆら',
+  ex3: '座って足踏み・股上げ',
+  ex4: 'つま先3秒キープ',
+  ex5: '飛行機ポーズ',
+  ex6: '踏み込みツイスト',
+};
+
+function normalizeItemId(rawId: string): string {
+  return LEGACY_KEY_TO_EXERCISE_ID[rawId] ?? rawId;
+}
+
+function normalizeItems(rawItems: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of rawItems) {
+    const id = normalizeItemId(raw);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
 
 interface EntryRow {
   member_id: string;
@@ -20,12 +63,42 @@ interface EntryRow {
 }
 
 function mapEntry(r: EntryRow): CheckSheetEntry {
+  const parsed = parseJson(r.items, itemsArraySchema, []);
   return {
     dayNumber: r.day_number,
     checkedDate: r.checked_date,
-    items: parseJson(r.items, itemsArraySchema, []),
+    items: normalizeItems(parsed),
     updatedAt: r.updated_at,
   };
+}
+
+/**
+ * DBの exercises テーブルを単一情報源としてチェックリストの種目一覧を生成する。
+ * 過去記録にだけ残っているIDがあれば末尾に自動補完し、実績が消えないようにする。
+ */
+async function loadCatalog(db: D1Database, observedIds: Iterable<string> = []): Promise<CheckSheetCatalogItem[]> {
+  const rows = await db
+    .prepare('SELECT id, name FROM exercises ORDER BY id ASC')
+    .all<{ id: string; name: string }>();
+
+  const catalog: CheckSheetCatalogItem[] = rows.results.map((r, idx) => ({
+    id: r.id,
+    num: idx + 1,
+    label: r.name,
+  }));
+
+  const known = new Set(catalog.map((c) => c.id));
+  for (const id of observedIds) {
+    if (!known.has(id)) {
+      known.add(id);
+      catalog.push({
+        id,
+        num: catalog.length + 1,
+        label: FALLBACK_LABELS[id] ?? id,
+      });
+    }
+  }
+  return catalog;
 }
 
 // ---------- 会員: 自分の30日チェック表取得 ----------
@@ -42,9 +115,14 @@ checkSheetRoutes.get('/me/check-sheet', requireMember, async (c) => {
       .all<EntryRow>(),
   ]);
 
+  const entries = entryRows.results.map(mapEntry);
+  const observedIds = entries.flatMap((e) => e.items);
+  const catalog = await loadCatalog(c.env.DB, observedIds);
+
   const data: CheckSheetData = {
+    catalog,
     goalText: goalRow?.goal_text ?? '',
-    entries: entryRows.results.map(mapEntry),
+    entries,
   };
   return c.json({ data });
 });
@@ -58,7 +136,13 @@ checkSheetRoutes.put('/me/check-sheet/day/:day', requireMember, async (c) => {
   }
   const body = await parseBody(c, checkSheetDayInputSchema);
   const now = nowIso();
-  const uniqueItems = Array.from(new Set(body.items));
+
+  // 正規化した種目IDが DB exercises（または過去互換キー）に存在することを検証
+  const normalized = normalizeItems(body.items);
+  const catalog = await loadCatalog(c.env.DB);
+  const validIds = new Set([...catalog.map((x) => x.id), ...Object.values(LEGACY_KEY_TO_EXERCISE_ID)]);
+  const uniqueItems = normalized.filter((id) => validIds.has(id));
+
   const checkedDate =
     body.checkedDate !== undefined ? body.checkedDate : uniqueItems.length > 0 ? jstDate() : null;
   if (checkedDate && checkedDate > jstDate()) {
@@ -102,6 +186,17 @@ checkSheetRoutes.put('/me/check-sheet/goal', requireMember, async (c) => {
     .run();
 
   return c.json({ data: { goalText: body.goalText.trim() } });
+});
+
+// ---------- 管理者: 統一チェックリストの種目マスター取得（DB exercises 準拠） ----------
+checkSheetRoutes.get('/check-sheets/catalog', requireTherapist, async (c) => {
+  const entriesRes = await c.env.DB.prepare('SELECT items FROM check_sheet_entries').all<{ items: string }>();
+  const observedIds: string[] = [];
+  for (const row of entriesRes.results) {
+    observedIds.push(...normalizeItems(parseJson(row.items, itemsArraySchema, [])));
+  }
+  const catalog = await loadCatalog(c.env.DB, observedIds);
+  return c.json({ data: catalog });
 });
 
 // ---------- 管理者: 個人別チェック表一覧 ----------

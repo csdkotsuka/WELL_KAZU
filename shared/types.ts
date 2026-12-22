@@ -343,14 +343,21 @@ export interface PeriodicEvaluation {
   createdAt: string;
 }
 
+export interface CheckSheetCatalogItem {
+  id: string;
+  num: number;
+  label: string;
+}
+
 export interface CheckSheetEntry {
   dayNumber: number;
   checkedDate: string | null;
-  items: ('mermaid' | 'pelvis' | 'marching' | 'tiptoe' | 'airplane' | 'twist')[];
+  items: string[];
   updatedAt: string;
 }
 
 export interface CheckSheetData {
+  catalog: CheckSheetCatalogItem[];
   goalText: string;
   entries: CheckSheetEntry[];
 }

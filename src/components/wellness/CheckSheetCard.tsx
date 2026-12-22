@@ -1,10 +1,6 @@
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Gift, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import {
-  CHECK_SHEET_EXERCISES,
-  CHECK_SHEET_MILESTONES,
-  type CheckSheetItemId,
-} from '../../../shared/constants';
+import { CHECK_SHEET_MILESTONES } from '../../../shared/constants';
 import type { CheckSheetData, CheckSheetEntry } from '../../../shared/types';
 import { ApiClientError, api } from '../../lib/api';
 import { Btn, ErrorBanner, GlassCard } from '../ui';
@@ -70,7 +66,7 @@ export function CheckSheetCard() {
     setSelectedDate(d);
   }
 
-  async function saveDay(items: CheckSheetItemId[], dateStr: string) {
+  async function saveDay(items: string[], dateStr: string) {
     if (savingDay || !data) return;
     const clampedDate = dateStr && dateStr > today ? today : dateStr;
     if (dateStr && dateStr > today) {
@@ -99,7 +95,7 @@ export function CheckSheetCard() {
     }
   }
 
-  async function toggleExercise(itemId: CheckSheetItemId) {
+  async function toggleExercise(itemId: string) {
     const nextItems = currentItems.includes(itemId)
       ? currentItems.filter((x) => x !== itemId)
       : [...currentItems, itemId];
@@ -216,7 +212,7 @@ export function CheckSheetCard() {
         )}
 
         <div className="grid gap-2.5 sm:grid-cols-2">
-          {CHECK_SHEET_EXERCISES.map((ex) => {
+          {data.catalog.map((ex) => {
             const done = currentItems.includes(ex.id);
             return (
               <button
@@ -260,7 +256,7 @@ export function CheckSheetCard() {
         </button>
         {showTable && (
           <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <CheckSheetMatrix entries={data.entries} highlightDay={selectedDay} />
+            <CheckSheetMatrix catalog={data.catalog} entries={data.entries} highlightDay={selectedDay} />
           </div>
         )}
       </div>
