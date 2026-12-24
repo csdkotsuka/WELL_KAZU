@@ -43,10 +43,11 @@ export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.post('/auth/login', async (c) => {
   const body = await parseBody(c, therapistLoginSchema);
+  const normalizedLoginId = body.loginId.trim().toLowerCase();
   const row = await c.env.DB.prepare(
-    "SELECT id, role, password_hash FROM users WHERE login_id = ? AND role = 'therapist'",
+    "SELECT id, role, password_hash FROM users WHERE lower(login_id) = ? AND role = 'therapist'",
   )
-    .bind(body.loginId)
+    .bind(normalizedLoginId)
     .first<{ id: string; role: 'therapist'; password_hash: string | null }>();
 
   if (!row || !(await verifyPassword(body.password, row.password_hash))) {
