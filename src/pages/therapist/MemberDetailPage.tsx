@@ -290,7 +290,7 @@ export function MemberDetailPage() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-3">
                 <div className="min-w-0">
                   <label htmlFor="ed-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
                     生年月日
@@ -300,7 +300,7 @@ export function MemberDetailPage() {
                     type="date"
                     value={editBirthDate}
                     onChange={(e) => setEditBirthDate(e.target.value)}
-                    className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                    className="w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900"
                   />
                 </div>
                 <div className="min-w-0">

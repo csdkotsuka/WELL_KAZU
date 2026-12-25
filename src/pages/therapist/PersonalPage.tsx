@@ -402,7 +402,7 @@ export function PersonalPage() {
               className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base font-bold text-slate-900"
             />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-3">
             <div className="min-w-0">
               <label htmlFor="qm-birth" className="mb-1 block text-xs font-extrabold text-slate-800">
                 生年月日（任意）
@@ -412,7 +412,7 @@ export function PersonalPage() {
                 type="date"
                 value={newBirth}
                 onChange={(e) => setNewBirth(e.target.value)}
-                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
+                className="w-full min-w-0 max-w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-900"
               />
             </div>
             <div className="min-w-0">
